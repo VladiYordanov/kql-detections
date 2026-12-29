@@ -1,0 +1,22 @@
+// Service principal sign-in from a new address
+// Severity:        Medium
+// MITRE ATT&CK:    T1078.004 Valid Accounts: Cloud Accounts
+// Tactics:         Initial Access, Persistence, Privilege Escalation, Stealth
+// Requires:        Microsoft Entra ID P2
+// Description:     An application identity used from infrastructure not seen in two weeks.
+// False positives: Cloud workloads with changing egress.
+// Frequency:       Every 24 hours (lookback 30 days)
+// Why not NRT:     It correlates two sets of events, and NRT does not allow joins. A shorter schedule has too little history for the baseline.
+
+// Tune here: add known-good values
+let ExcludedApps = dynamic([]);
+let Known = EntraIdSpnSignInEvents
+| where Timestamp between (ago(14d) .. ago(1d)) and ingestion_time() <= ago(1d)
+| where ErrorCode == 0
+| distinct ServicePrincipalId, IPAddress;
+EntraIdSpnSignInEvents
+| where ingestion_time() > ago(1d)
+| where ServicePrincipalId !in (ExcludedApps)
+| where ErrorCode == 0 and IsManagedIdentity == false
+| join kind=leftanti Known on ServicePrincipalId, IPAddress
+| summarize arg_max(Timestamp, ReportId, ApplicationId) by ServicePrincipalId, ServicePrincipalName, IPAddress, Country

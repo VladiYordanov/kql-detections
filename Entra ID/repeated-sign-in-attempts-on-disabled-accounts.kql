@@ -1,0 +1,21 @@
+// Repeated sign-in attempts on disabled accounts
+// Severity:        Medium
+// MITRE ATT&CK:    T1110 Brute Force
+// Tactics:         Credential Access
+// Requires:        Microsoft Entra ID P2
+// Description:     Attackers testing old credentials.
+// False positives: Stale services with cached passwords.
+// Frequency:       Every hour (lookback 4 hours), the fastest schedule for Defender data
+// Why not NRT:     It cannot be NRT: it counts activity across several events, and NRT evaluates one event at a time.
+
+// Tune here: add known-good values
+let ExcludedUsers = dynamic([]);
+EntraIdSignInEvents
+| where ingestion_time() > ago(4h)
+| where AccountUpn !in~ (ExcludedUsers)
+| where ErrorCode == 50057
+| mv-expand Shift = dynamic([0,1]) to typeof(long)   // overlapping windows
+| extend Window = bin(Timestamp + Shift * 30m, 1h) - Shift * 30m
+| summarize Accounts = dcount(AccountUpn), Attempts = count(), arg_max(Timestamp, ReportId, AccountObjectId, AccountUpn) by IPAddress, Window
+| where Accounts >= 3
+| summarize arg_max(Timestamp, *) by IPAddress

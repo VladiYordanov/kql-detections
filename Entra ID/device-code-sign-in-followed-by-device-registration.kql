@@ -1,0 +1,27 @@
+// Device code sign-in followed by device registration
+// Severity:        High
+// MITRE ATT&CK:    T1098.005 Account Manipulation: Device Registration
+// Tactics:         Persistence, Privilege Escalation
+// Requires:        Microsoft Entra ID P2 and Defender for Cloud Apps with the Microsoft 365 connector
+// Description:     A device code phishing victim's token is used to register an attacker device.
+// False positives: Onboarding of devices that sign in with a code, such as meeting-room hardware.
+// Frequency:       Every hour (lookback 4 hours), the fastest schedule for Defender data
+// Why not NRT:     It cannot be NRT: it correlates two sets of events, and NRT does not allow joins.
+// Window:          The two events must be within 3 hours of each other.
+
+// Tune here: add known-good values
+let ExcludedAccountIds = dynamic([]);
+let Dc = EntraIdSignInEvents
+| where ingestion_time() > ago(4h)
+| where EndpointCall has "Cmsi:Cmsi" and ErrorCode == 0
+| project AccountObjectId, DcTime = Timestamp, DcIP = IPAddress;
+CloudAppEvents
+| where ingestion_time() > ago(4h)
+| where AccountObjectId !in (ExcludedAccountIds)
+| where ActionType has_any ("Add registered owner to device","Register device","Add device")
+| extend Ids = array_concat(pack_array(AccountObjectId), coalesce(extract_all(@"([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})", tostring(RawEventData)), dynamic([])))
+| mv-expand Id = Ids
+| extend ObjId = tolower(tostring(Id))
+| join kind=inner Dc on $left.ObjId == $right.AccountObjectId
+| where Timestamp between (DcTime .. DcTime + 3h)
+| summarize arg_max(Timestamp, ReportId, ActionType, DcTime, DcIP) by AccountObjectId = ObjId

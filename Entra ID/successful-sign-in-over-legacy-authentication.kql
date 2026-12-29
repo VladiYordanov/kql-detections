@@ -1,0 +1,17 @@
+// Successful sign-in over legacy authentication
+// Severity:        High
+// MITRE ATT&CK:    T1078.004 Valid Accounts: Cloud Accounts
+// Tactics:         Initial Access, Persistence, Privilege Escalation, Stealth
+// Requires:        Microsoft Entra ID P2
+// Description:     Protocols that cannot enforce MFA.
+// False positives: Old scanners and mail clients still in use.
+// Frequency:       Every hour (lookback 4 hours), the fastest schedule for Defender data
+// Why not NRT:     It cannot be NRT: its table is not on the NRT supported list.
+
+// Tune here: add known-good values
+let ExcludedUsers = dynamic([]);
+EntraIdSignInEvents
+| where ingestion_time() > ago(4h)
+| where AccountUpn !in~ (ExcludedUsers)
+| where ErrorCode == 0 and ClientAppUsed in~ ("IMAP4","POP3","Authenticated SMTP","Exchange ActiveSync","Exchange Web Services","MAPI Over HTTP","Autodiscover","Offline Address Book","Outlook Anywhere (RPC over HTTP)","Reporting Web Services","Other clients")
+| project Timestamp, AccountUpn, AccountObjectId, Application, ClientAppUsed, UserAgent, IPAddress, Country, ReportId

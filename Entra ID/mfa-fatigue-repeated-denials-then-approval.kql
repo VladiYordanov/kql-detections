@@ -1,0 +1,24 @@
+// MFA fatigue: repeated denials then approval
+// Severity:        High
+// MITRE ATT&CK:    T1621 Multi-Factor Authentication Request Generation
+// Tactics:         Credential Access
+// Requires:        Microsoft Entra ID P2
+// Description:     Push bombing is still used by help-desk-focused crews such as Scattered Spider-style actors.
+// False positives: Number matching lowers the likelihood; investigate any hit.
+// Frequency:       Every hour (lookback 4 hours), the fastest schedule for Defender data
+// Why not NRT:     It cannot be NRT: it correlates two sets of events, and NRT does not allow joins.
+
+// Tune here: add known-good values
+let ExcludedUsers = dynamic([]);
+let Approved = EntraIdSignInEvents
+| where ingestion_time() > ago(4h)
+| where ErrorCode == 0 and AuthenticationRequirement == "multiFactorAuthentication"
+| project Timestamp, ReportId, AccountObjectId, AccountUpn, IPAddress;
+EntraIdSignInEvents
+| where ingestion_time() > ago(4h) and ErrorCode == 500121
+| where AccountUpn !in~ (ExcludedUsers)
+| project DenyTime = Timestamp, AccountObjectId
+| join kind=inner Approved on AccountObjectId
+| where DenyTime between ((Timestamp - 30m) .. Timestamp)
+| summarize Denied = count() by Timestamp, ReportId, AccountObjectId, AccountUpn, IPAddress
+| where Denied >= 5

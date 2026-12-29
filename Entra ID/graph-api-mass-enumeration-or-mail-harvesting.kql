@@ -1,0 +1,23 @@
+// Graph API mass enumeration or mail harvesting
+// Severity:        Medium
+// MITRE ATT&CK:    T1087.004 Account Discovery: Cloud Account; T1526 Cloud Service Discovery; T1114.002 Email Collection: Remote Email Collection
+// Tactics:         Collection, Discovery
+// Requires:        Microsoft Graph activity data in advanced hunting (GraphAPIAuditEvents)
+// Description:     Stolen tokens are used directly against Microsoft Graph, often with toolkits such as AzureHound or GraphRunner.
+// False positives: Governance and backup apps behave this way; allow-list their ApplicationId.
+// Frequency:       Every hour (lookback 4 hours), the fastest schedule for Defender data
+// Why not NRT:     It cannot be NRT: its table is not on the NRT supported list.
+
+// Tune here: add known-good values
+let ExcludedApps = dynamic([]);
+GraphAPIAuditEvents
+| where ingestion_time() > ago(4h)
+| where ApplicationId !in (ExcludedApps)
+| where ResponseStatusCode == "200"
+| extend Area = extract(@"/(v1\.0|beta)/(users|groups|servicePrincipals|applications|directoryRoles|roleManagement|sites|drives|devices|me)", 2, RequestUri)
+| where isnotempty(Area)
+| mv-expand Shift = dynamic([0,1]) to typeof(long)   // overlapping windows
+| extend TimeWindow = bin(Timestamp + Shift * 450s, 15m) - Shift * 450s
+| summarize Calls = count(), MailCalls = countif(RequestUri contains "/messages"), Areas = make_set(Area), arg_max(Timestamp, ReportId) by AccountObjectId, ServicePrincipalId, ApplicationId, IpAddress, TimeWindow
+| where (array_length(Areas) >= 5 and Calls > 200) or MailCalls > 200
+| summarize arg_max(Timestamp, *) by AccountObjectId, ServicePrincipalId, ApplicationId, IpAddress

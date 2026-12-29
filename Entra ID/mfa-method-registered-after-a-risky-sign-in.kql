@@ -1,0 +1,27 @@
+// MFA method registered after a risky sign-in
+// Severity:        High
+// MITRE ATT&CK:    T1556.006 Modify Authentication Process: Multi-Factor Authentication; T1098.005 Account Manipulation: Device Registration
+// Tactics:         Credential Access, Defense Impairment, Persistence, Privilege Escalation
+// Requires:        Microsoft Entra ID P2 and Defender for Cloud Apps with the Microsoft 365 connector
+// Description:     Vishing crews (ShinyHunters-branded and Scattered Spider playbooks) enroll their own MFA device right after capturing SSO credentials.
+// False positives: Audit events can record the actor differently by tenant; verify AccountObjectId maps to the affected user.
+// Frequency:       Every hour (lookback 4 hours), the fastest schedule for Defender data
+// Why not NRT:     It cannot be NRT: it correlates two sets of events, and NRT does not allow joins.
+// Window:          The two events must be within 3 hours of each other.
+
+// Tune here: add known-good values
+let ExcludedAccountIds = dynamic([]);
+let Risky = EntraIdSignInEvents
+| where ingestion_time() > ago(4h)
+| where ErrorCode == 0 and RiskLevelDuringSignIn in (50,100)
+| project AccountObjectId, TargetUpn = tolower(AccountUpn), RiskTime = Timestamp, RiskIP = IPAddress;
+CloudAppEvents
+| where ingestion_time() > ago(4h)
+| where ActionType has_any ("User registered security info","User registered all required security info","User started security info registration")
+    or (ActionType == "Update user." and tostring(RawEventData.ModifiedProperties) has_any ("StrongAuthenticationMethod","StrongAuthenticationPhoneAppDetail","StrongAuthenticationUserDetails"))
+| extend TargetUpn = tolower(iff(ActionType == "Update user.", tostring(RawEventData.ObjectId), tostring(RawEventData.UserId)))
+| project-away AccountObjectId
+| join kind=inner Risky on TargetUpn
+| where AccountObjectId !in (ExcludedAccountIds)
+| where Timestamp between (RiskTime .. RiskTime + 3h)
+| summarize arg_max(Timestamp, ReportId, ActionType, RiskIP, IPAddress) by AccountObjectId

@@ -1,0 +1,18 @@
+// Device code flow sign-in that is risky or from an unmanaged device
+// Severity:        High
+// MITRE ATT&CK:    T1528 Steal Application Access Token; T1078.004 Valid Accounts: Cloud Accounts
+// Tactics:         Credential Access, Initial Access, Persistence, Privilege Escalation, Stealth
+// Requires:        Microsoft Entra ID P2
+// Description:     Storm-2372 and later kit-based actors (Microsoft links Storm-2990 kits) harvest tokens this way, bypassing password and MFA prompts.
+// False positives: Baseline accounts that legitimately use device code, then block the flow with Conditional Access for everyone else.
+// Frequency:       Every hour (lookback 4 hours), the fastest schedule for Defender data
+// Why not NRT:     It cannot be NRT: its table is not on the NRT supported list.
+
+// Tune here: add known-good values
+let ExcludedUsers = dynamic([]);
+EntraIdSignInEvents
+| where ingestion_time() > ago(4h)
+| where AccountUpn !in~ (ExcludedUsers)
+| where EndpointCall has "Cmsi:Cmsi" and ErrorCode == 0
+| where RiskLevelDuringSignIn in (10,50,100) or isempty(EntraIdDeviceId)
+| project Timestamp, AccountUpn, AccountObjectId, Application, IPAddress, Country, UserAgent, RiskLevelDuringSignIn, SessionId, ReportId

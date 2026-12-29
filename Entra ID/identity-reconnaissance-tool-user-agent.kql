@@ -1,0 +1,17 @@
+// Identity reconnaissance tool user agent
+// Severity:        High
+// MITRE ATT&CK:    T1087.004 Account Discovery: Cloud Account; T1069.003 Permission Groups Discovery: Cloud Groups
+// Tactics:         Discovery
+// Requires:        Microsoft Entra ID P2
+// Description:     AzureHound, ROADtools and similar collectors.
+// False positives: Authorized assessments.
+// Frequency:       Every hour (lookback 4 hours), the fastest schedule for Defender data
+// Why not NRT:     It cannot be NRT: its table is not on the NRT supported list.
+
+// Tune here: add known-good values
+let ExcludedUsers = dynamic([]);
+EntraIdSignInEvents
+| where ingestion_time() > ago(4h)
+| where AccountUpn !in~ (ExcludedUsers)
+| where UserAgent has_any ("azurehound","roadrecon","roadtools","AADInternals","GraphRunner")
+| project Timestamp, AccountUpn, AccountObjectId, Application, ClientAppUsed, UserAgent, IPAddress, Country, ReportId

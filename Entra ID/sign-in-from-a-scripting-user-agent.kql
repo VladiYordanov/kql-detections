@@ -1,0 +1,17 @@
+// Sign-in from a scripting user agent
+// Severity:        High
+// MITRE ATT&CK:    T1078.004 Valid Accounts: Cloud Accounts; T1550.001 Use Alternate Authentication Material: Application Access Token
+// Tactics:         Initial Access, Lateral Movement, Persistence, Privilege Escalation, Stealth
+// Requires:        Microsoft Entra ID P2
+// Description:     Successful sign-ins from HTTP libraries, typical of token replay tooling.
+// False positives: Internal automation using user accounts.
+// Frequency:       Every hour (lookback 4 hours), the fastest schedule for Defender data
+// Why not NRT:     It cannot be NRT: its table is not on the NRT supported list.
+
+// Tune here: add known-good values
+let ExcludedUsers = dynamic([]);
+EntraIdSignInEvents
+| where ingestion_time() > ago(4h)
+| where AccountUpn !in~ (ExcludedUsers)
+| where ErrorCode == 0 and UserAgent has_any ("python-requests","aiohttp","axios","node-fetch","Go-http-client","curl/","httpx","okhttp","WindowsPowerShell","PowerShell","Python-urllib")
+| project Timestamp, AccountUpn, AccountObjectId, Application, ClientAppUsed, UserAgent, IPAddress, Country, ReportId
