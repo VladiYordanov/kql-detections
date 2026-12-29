@@ -1,0 +1,17 @@
+// Privileged Entra role assignment
+// Severity:        High
+// MITRE ATT&CK:    T1098.003 Account Manipulation: Additional Cloud Roles
+// Tactics:         Persistence, Privilege Escalation
+// Requires:        Defender for Cloud Apps with the Microsoft 365 connector
+// Description:     Direct escalation to tenant control after identity compromise.
+// False positives: Correlate with PIM requests and change tickets.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedAccountIds = dynamic([]);
+CloudAppEvents
+| where AccountObjectId !in (ExcludedAccountIds)
+| where ActionType in ("Add member to role.","Add eligible member to role.")
+| extend Props = tostring(RawEventData.ModifiedProperties)
+| where (Props has "Global Administrator" or Props has "Privileged Role Administrator" or Props has "Privileged Authentication Administrator" or Props has "Application Administrator" or Props has "Exchange Administrator" or Props has "User Administrator" or Props has "Security Administrator" or Props has "Conditional Access Administrator" or Props has "Authentication Administrator" or Props has "Helpdesk Administrator" or Props has "SharePoint Administrator" or Props has "Hybrid Identity Administrator")
+| project Timestamp, AccountDisplayName, AccountObjectId, IPAddress, ObjectName, Props, ReportId

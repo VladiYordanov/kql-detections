@@ -1,0 +1,21 @@
+// Mass deletion of cloud files
+// Severity:        High
+// MITRE ATT&CK:    T1485 Data Destruction
+// Tactics:         Impact
+// Requires:        Defender for Cloud Apps with the Microsoft 365 connector
+// Description:     Destruction of SharePoint or OneDrive content.
+// False positives: Cleanup projects and sync errors.
+// Frequency:       Every hour (lookback 4 hours), the fastest schedule for Defender data
+// Why not NRT:     It cannot be NRT: it counts activity across several events, and NRT evaluates one event at a time.
+
+// Tune here: add known-good values
+let ExcludedAccountIds = dynamic([]);
+CloudAppEvents
+| where ingestion_time() > ago(4h)
+| where AccountObjectId !in (ExcludedAccountIds)
+| where ActionType in ("FileDeleted","FileRecycled","FileVersionsAllDeleted")
+| mv-expand Shift = dynamic([0,1]) to typeof(long)   // overlapping windows
+| extend Window = bin(Timestamp + Shift * 15m, 30m) - Shift * 15m
+| summarize Files = dcount(tostring(RawEventData.ObjectId)), arg_max(Timestamp, ReportId) by AccountObjectId, AccountDisplayName, IPAddress, Window
+| where Files > 300
+| summarize arg_max(Timestamp, *) by AccountObjectId, AccountDisplayName, IPAddress

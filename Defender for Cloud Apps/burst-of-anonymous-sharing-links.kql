@@ -1,0 +1,21 @@
+// Burst of anonymous sharing links
+// Severity:        High
+// MITRE ATT&CK:    T1567 Exfiltration Over Web Service; T1213.002 Data from Information Repositories: Sharepoint
+// Tactics:         Collection, Exfiltration
+// Requires:        Defender for Cloud Apps with the Microsoft 365 connector
+// Description:     Many anyone-with-the-link shares from one account.
+// False positives: Teams that share publicly by design.
+// Frequency:       Every hour (lookback 4 hours), the fastest schedule for Defender data
+// Why not NRT:     It cannot be NRT: it counts activity across several events, and NRT evaluates one event at a time.
+
+// Tune here: add known-good values
+let ExcludedAccountIds = dynamic([]);
+CloudAppEvents
+| where ingestion_time() > ago(4h)
+| where AccountObjectId !in (ExcludedAccountIds)
+| where ActionType in ("AnonymousLinkCreated","AnonymousLinkUpdated")
+| mv-expand Shift = dynamic([0,1]) to typeof(long)   // overlapping windows
+| extend Window = bin(Timestamp + Shift * 30m, 1h) - Shift * 30m
+| summarize Links = dcount(ObjectName), arg_max(Timestamp, ReportId) by AccountObjectId, AccountDisplayName, IPAddress, Window
+| where Links > 20
+| summarize arg_max(Timestamp, *) by AccountObjectId, AccountDisplayName, IPAddress

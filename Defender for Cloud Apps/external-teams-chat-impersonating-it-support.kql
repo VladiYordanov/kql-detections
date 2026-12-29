@@ -1,0 +1,20 @@
+// External Teams chat impersonating IT support
+// Severity:        Medium
+// MITRE ATT&CK:    T1566.003 Phishing: Spearphishing via Service; T1684.001 Social Engineering: Impersonation
+// Tactics:         Initial Access, Stealth
+// Requires:        Defender for Cloud Apps with the Microsoft 365 connector
+// Description:     Microsoft has documented repeated 2026 intrusions that start with cross-tenant Teams messages posing as help desk and lead to Quick Assist.
+// False positives: Add your own tenant domains and approved MSP domains as exclusions. RawEventData fields vary by tenant; confirm them first.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedAccountIds = dynamic([]);
+CloudAppEvents
+| where AccountObjectId !in (ExcludedAccountIds)
+| where Application == "Microsoft Teams" and ActionType in ("ChatCreated","MessageSent")
+| extend Foreign = tostring(RawEventData.ParticipantInfo.HasForeignTenantUsers)
+| where IsExternalUser == true or Foreign =~ "true" or (isempty(Foreign) and tostring(RawEventData.CommunicationType) == "OneOnOne")
+| extend Sender = tostring(RawEventData.UserId), Members = tostring(RawEventData.Members)
+| where (AccountDisplayName has "help desk" or AccountDisplayName has "helpdesk" or AccountDisplayName has "it support" or AccountDisplayName has "service desk" or AccountDisplayName has "it admin" or AccountDisplayName has "technical support")
+    or (Sender has "onmicrosoft.com" and Sender matches regex @"(?i)((help|support|admin|desk|secur)[^@]*@|@[^@]*(help|support|desk|secur))")
+| project Timestamp, AccountDisplayName, AccountObjectId, Sender, Members, IPAddress, ReportId

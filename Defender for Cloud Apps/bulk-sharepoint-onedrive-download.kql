@@ -1,0 +1,21 @@
+// Bulk SharePoint / OneDrive download
+// Severity:        High
+// MITRE ATT&CK:    T1213.002 Data from Information Repositories: Sharepoint; T1530 Data from Cloud Storage
+// Tactics:         Collection
+// Requires:        Defender for Cloud Apps with the Microsoft 365 connector
+// Description:     Data-theft-only extortion (ShinyHunters-style and others) scripts downloads from SharePoint after SSO compromise.
+// False positives: Adjust the thresholds to your baseline. New sync clients can trigger it.
+// Frequency:       Every hour (lookback 4 hours), the fastest schedule for Defender data
+// Why not NRT:     It cannot be NRT: it counts activity across several events, and NRT evaluates one event at a time.
+
+// Tune here: add known-good values
+let ExcludedAccountIds = dynamic([]);
+CloudAppEvents
+| where ingestion_time() > ago(4h)
+| where AccountObjectId !in (ExcludedAccountIds)
+| where ActionType in ("FileDownloaded","FileSyncDownloadedFull")
+| mv-expand Shift = dynamic([0,1]) to typeof(long)   // overlapping windows
+| extend TimeWindow = bin(Timestamp + Shift * 30m, 1h) - Shift * 30m
+| summarize Files = dcount(tostring(RawEventData.ObjectId)), Samples = make_set(ObjectName, 15), Agents = make_set(UserAgent, 5), arg_max(Timestamp, ReportId) by AccountObjectId, AccountDisplayName, IPAddress, TimeWindow
+| where Files > 500 or (Files > 100 and tostring(Agents) matches regex @"(?i)(python|powershell|rclone|curl|go-http)")
+| summarize arg_max(Timestamp, *) by AccountObjectId, AccountDisplayName, IPAddress

@@ -1,0 +1,17 @@
+// Cloud audit logging disabled or bypassed
+// Severity:        High
+// MITRE ATT&CK:    T1685.002 Disable or Modify Tools: Disable or Modify Cloud Log
+// Tactics:         Defense Impairment
+// Requires:        Defender for Cloud Apps with the Microsoft 365 connector
+// Description:     Disabling auditing hides subsequent mailbox and tenant activity.
+// False positives: Read P to confirm the change direction.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedAccountIds = dynamic([]);
+CloudAppEvents
+| where AccountObjectId !in (ExcludedAccountIds)
+| where ActionType in ("Set-AdminAuditLogConfig","Set-MailboxAuditBypassAssociation","Set-Mailbox","Set-OrganizationConfig")
+| extend P = tostring(RawEventData.Parameters)
+| where (P has "UnifiedAuditLogIngestionEnabled" or P has "AuditBypassEnabled" or P has "AuditEnabled" or P has "AuditDisabled")
+| project Timestamp, ActionType, AccountDisplayName, AccountObjectId, IPAddress, P, ReportId

@@ -1,0 +1,15 @@
+// Conditional Access policy changed or removed
+// Severity:        High
+// MITRE ATT&CK:    T1556.009 Modify Authentication Process: Conditional Access Policies
+// Tactics:         Credential Access, Defense Impairment, Persistence
+// Requires:        Defender for Cloud Apps with the Microsoft 365 connector
+// Description:     Attackers with admin rights weaken Conditional Access to keep access.
+// False positives: Every change should map to an approved request.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedAccountIds = dynamic([]);
+CloudAppEvents
+| where AccountObjectId !in (ExcludedAccountIds)
+| where ActionType in ("Add conditional access policy.","Update conditional access policy.","Delete conditional access policy.","Add policy.","Update policy.","Delete policy.")
+| project Timestamp, ActionType, AccountDisplayName, AccountObjectId, IPAddress, ObjectName, RawEventData, ReportId

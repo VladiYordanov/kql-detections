@@ -1,0 +1,17 @@
+// OAuth consent to an application with high-risk scopes
+// Severity:        High
+// MITRE ATT&CK:    T1528 Steal Application Access Token; T1671 Cloud Application Integration
+// Tactics:         Credential Access, Persistence
+// Requires:        Defender for Cloud Apps with the Microsoft 365 connector
+// Description:     Consent phishing and malicious connected apps give persistence that survives password resets.
+// False positives: Legitimate productivity apps request mail or file access; prioritize unverified publishers and admin consent.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedAccountIds = dynamic([]);
+CloudAppEvents
+| where AccountObjectId !in (ExcludedAccountIds)
+| where ActionType in ("Consent to application.","Add delegated permission grant.","Add app role assignment to service principal.")
+| extend Details = tostring(RawEventData.ModifiedProperties)
+| where (Details has "Mail.Read" or Details has "Mail.ReadWrite" or Details has "Mail.Send" or Details has "Files.ReadWrite.All" or Details has "Files.ReadWrite" or Details has "Files.Read" or Details has "IMAP.AccessAsUser.All" or Details has "EWS.AccessAsUser.All" or Details has "Sites.Read.All" or Details has "Sites.ReadWrite.All" or Details has "full_access_as_app" or Details has "Files.Read.All" or Details has "Application.ReadWrite.All" or Details has "AppRoleAssignment.ReadWrite.All" or Details has "MailboxSettings.ReadWrite" or Details has "Chat.Read" or Details has "Directory.ReadWrite.All" or Details has "RoleManagement.ReadWrite" or Details has "Chat.ReadWrite")
+| project Timestamp, ActionType, AccountDisplayName, AccountObjectId, IPAddress, ObjectName, Details, ReportId

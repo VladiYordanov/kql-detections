@@ -1,0 +1,18 @@
+// Mailbox items accessed from a hosting or anonymous address
+// Severity:        High
+// MITRE ATT&CK:    T1114.002 Email Collection: Remote Email Collection
+// Tactics:         Collection
+// Requires:        Defender for Cloud Apps with the Microsoft 365 connector
+// Description:     Mail read through infrastructure users do not normally use.
+// False positives: Cloud-hosted security tools.
+// Frequency:       Every hour (lookback 4 hours), the fastest schedule for Defender data
+// Why not NRT:     It cannot be NRT: this data is so frequent that one alert per event would flood the queue, so results are grouped.
+
+// Tune here: add known-good values
+let ExcludedAccountIds = dynamic([]);
+CloudAppEvents
+| where ingestion_time() > ago(4h)
+| where AccountObjectId !in (ExcludedAccountIds)
+| where ActionType == "MailItemsAccessed"
+| where IsAnonymousProxy == true or Isp has_any ("DigitalOcean","OVH","Hetzner","Vultr","M247","Linode","Leaseweb","Contabo","Datacamp")
+| summarize Events = count(), arg_max(Timestamp, ReportId) by AccountObjectId, AccountDisplayName, IPAddress, Isp

@@ -1,0 +1,18 @@
+// Mail forwarding or mailbox delegation added
+// Severity:        High
+// MITRE ATT&CK:    T1114.003 Email Collection: Email Forwarding Rule; T1098.002 Account Manipulation: Additional Email Delegate Permissions
+// Tactics:         Collection, Persistence, Privilege Escalation
+// Requires:        Defender for Cloud Apps with the Microsoft 365 connector
+// Description:     Keeps a mail feed flowing after the password is reset.
+// False positives: Exclude migration and shared-mailbox administration accounts.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedAccountIds = dynamic([]);
+CloudAppEvents
+| where AccountObjectId !in (ExcludedAccountIds)
+| where ActionType in ("Set-Mailbox","New-InboxRule","Set-InboxRule","UpdateInboxRules","Add-MailboxPermission","Add-RecipientPermission","New-TransportRule","Set-TransportRule")
+| extend P = tostring(RawEventData)
+| where (P has "ForwardingSmtpAddress" or P has "ForwardingAddress" or P has "ForwardTo" or P has "RedirectTo" or P has "RedirectMessageTo" or P has "CopyTo" or P has "AddToRecipients" or P has "ForwardAsAttachmentTo" or P has "BlindCopyTo" or P has "FullAccess" or P has "SendAs" or P has "GrantSendOnBehalfTo")
+    or (ActionType == "UpdateInboxRules" and (P contains "Forward" or P contains "Redirect"))
+| project Timestamp, ActionType, AccountDisplayName, AccountObjectId, IPAddress, P, ReportId

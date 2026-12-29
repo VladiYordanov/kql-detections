@@ -1,0 +1,15 @@
+// Federation or domain authentication changed
+// Severity:        Critical
+// MITRE ATT&CK:    T1484.002 Domain or Tenant Policy Modification: Trust Modification
+// Tactics:         Defense Impairment, Privilege Escalation
+// Requires:        Defender for Cloud Apps with the Microsoft 365 connector
+// Description:     A change that lets an attacker mint tokens for the tenant.
+// False positives: Planned identity migrations.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedAccountIds = dynamic([]);
+CloudAppEvents
+| where AccountObjectId !in (ExcludedAccountIds)
+| where (ActionType has "Set domain authentication" or ActionType has "Set federation settings on domain" or ActionType has "Add unverified domain" or ActionType has "Add verified domain")
+| project Timestamp, ActionType, AccountDisplayName, AccountObjectId, IPAddress, ObjectName, RawEventData, ReportId

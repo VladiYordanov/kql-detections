@@ -1,0 +1,15 @@
+// Cloud administration from an anonymous proxy
+// Severity:        High
+// MITRE ATT&CK:    T1090 Proxy; T1078.004 Valid Accounts: Cloud Accounts
+// Tactics:         Command and Control, Initial Access, Persistence, Privilege Escalation, Stealth
+// Requires:        Defender for Cloud Apps with the Microsoft 365 connector
+// Description:     Administrative actions through anonymizing services.
+// False positives: Administrators on privacy VPNs.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedAccountIds = dynamic([]);
+CloudAppEvents
+| where AccountObjectId !in (ExcludedAccountIds)
+| where IsAdminOperation == true and IsAnonymousProxy == true
+| project Timestamp, ActionType, AccountDisplayName, AccountObjectId, IPAddress, ObjectName, RawEventData, ReportId
