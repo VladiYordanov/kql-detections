@@ -1,0 +1,16 @@
+// Certutil used to download or decode
+// Severity:        High
+// MITRE ATT&CK:    T1105 Ingress Tool Transfer; T1140 Deobfuscate/Decode Files or Information
+// Tactics:         Command and Control, Stealth
+// Requires:        Defender for Endpoint
+// Description:     Certificate utility abused to fetch or decode payloads.
+// False positives: PKI administration scripts.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceProcessEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where FileName =~ "certutil.exe" or ProcessVersionInfoOriginalFileName =~ "CertUtil.exe"
+| where (ProcessCommandLine has "urlcache" or ProcessCommandLine has "verifyctl" or ProcessCommandLine has "-decode" or ProcessCommandLine has "/decode" or ProcessCommandLine has "decodehex")
+| project Timestamp, DeviceId, DeviceName, AccountName, AccountSid, FileName, ProcessCommandLine, InitiatingProcessFileName, ReportId

@@ -1,0 +1,17 @@
+// Browser extension force-installed through policy
+// Severity:        Medium
+// MITRE ATT&CK:    T1176.001 Software Extensions: Browser Extensions
+// Tactics:         Persistence
+// Requires:        Defender for Endpoint
+// Description:     Forced extension policy written by something other than management tooling.
+// False positives: Group Policy and MDM.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceRegistryEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where ActionType == "RegistryValueSet"
+| where RegistryKey has "ExtensionInstallForcelist"
+| where tolower(InitiatingProcessFileName) !in ("svchost.exe", "gpscript.exe", "msiexec.exe")
+| project Timestamp, DeviceId, DeviceName, RegistryKey, RegistryValueData, InitiatingProcessFileName, ReportId

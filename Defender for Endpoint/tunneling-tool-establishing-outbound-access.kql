@@ -1,0 +1,20 @@
+// Tunneling tool establishing outbound access
+// Severity:        High
+// MITRE ATT&CK:    T1572 Protocol Tunneling; T1090 Proxy
+// Tactics:         Command and Control
+// Requires:        Defender for Endpoint
+// Description:     An intruder opens a reverse tunnel to get around inbound firewall rules.
+// False positives: Developers using approved tunnels.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceProcessEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where (FileName has "cloudflared" and (ProcessCommandLine has "tunnel" or ProcessCommandLine has "--token" or ProcessCommandLine has "service install"))
+    or (FileName =~ "ssh.exe" and ProcessCommandLine matches regex @"\s-[A-Za-z]*R\s*(\S+:)?\d+")
+    or (FileName has "chisel" or FileName has "ligolo" or FileName has "frpc" or FileName has "gost.exe")
+    or (ProcessCommandLine has "trycloudflare.com" or ProcessCommandLine has "R:socks" or ProcessCommandLine has "devtunnel host" or ProcessCommandLine has "code tunnel")
+    or (FileName =~ "devtunnel.exe" and ProcessCommandLine has "host")
+    or (tolower(FileName) in ("code.exe", "code-tunnel.exe", "code", "code-tunnel") and ProcessCommandLine has "tunnel")
+| project Timestamp, DeviceId, DeviceName, AccountName, AccountSid, FileName, ProcessCommandLine, ReportId

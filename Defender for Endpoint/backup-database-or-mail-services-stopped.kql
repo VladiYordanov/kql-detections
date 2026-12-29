@@ -1,0 +1,23 @@
+// Backup, database or mail services stopped
+// Severity:        High
+// MITRE ATT&CK:    T1489 Service Stop
+// Tactics:         Impact
+// Requires:        Defender for Endpoint
+// Description:     A service or process stop aimed at backup, database, mail or security products.
+// False positives: Patching and maintenance windows.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceProcessEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where tolower(FileName) in ("net.exe", "net1.exe", "sc.exe", "taskkill.exe", "powershell.exe", "pwsh.exe")
+| where (tolower(FileName) in ("net.exe", "net1.exe") and ProcessCommandLine has "stop")
+    or (FileName =~ "sc.exe" and (ProcessCommandLine has "stop" or ProcessCommandLine has "delete" or ProcessCommandLine has "disabled"))
+    or FileName =~ "taskkill.exe"
+    or (tolower(FileName) in ("powershell.exe", "pwsh.exe") and ((ProcessCommandLine has "Stop-Service" or ProcessCommandLine has "Stop-Process" or ProcessCommandLine has "spsv" or ProcessCommandLine has "spps" or ProcessCommandLine has "kill")
+        or ProcessCommandLine contains ".Stop(" or (ProcessCommandLine has "Set-Service" and ProcessCommandLine has "Disabled")
+        or ProcessCommandLine matches regex @"(?i)\b(net1?|sc)(\.exe)?\s+stop\b"))
+| where (FileName !~ "net1.exe" or InitiatingProcessFileName !~ "net.exe")
+| where ProcessCommandLine matches regex @"(?i)(veeam|backup|sql|vss|exchange|oracle|sophos)"
+| project Timestamp, DeviceId, DeviceName, AccountName, AccountSid, FileName, ProcessCommandLine, InitiatingProcessFileName, ReportId

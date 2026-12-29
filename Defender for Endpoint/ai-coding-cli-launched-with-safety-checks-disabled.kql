@@ -1,0 +1,15 @@
+// AI coding CLI launched with safety checks disabled
+// Severity:        Medium
+// MITRE ATT&CK:    T1059 Command and Scripting Interpreter
+// Tactics:         Execution
+// Requires:        Defender for Endpoint
+// Description:     Malware has been observed invoking locally installed AI CLIs with permission-bypass flags to search for secrets.
+// False positives: Developers sometimes use these flags in sandboxes; a script or package-manager parent is the strong signal.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceProcessEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where (ProcessCommandLine has "--dangerously-skip-permissions" or ProcessCommandLine has "--yolo" or ProcessCommandLine has "--trust-all-tools" or ProcessCommandLine has "--dangerously-bypass-approvals-and-sandbox")
+| project Timestamp, DeviceId, DeviceName, AccountName, AccountSid, FileName, ProcessCommandLine, InitiatingProcessFileName, InitiatingProcessCommandLine, ReportId

@@ -1,0 +1,24 @@
+// Remote-assist session followed by reconnaissance
+// Severity:        High
+// MITRE ATT&CK:    T1219.002 Remote Access Tools: Remote Desktop Software; T1033 System Owner/User Discovery; T1082 System Information Discovery
+// Tactics:         Command and Control, Discovery
+// Requires:        Defender for Endpoint
+// Description:     A caller posing as IT support gets a remote session, then runs discovery.
+// False positives: Genuine help-desk sessions.
+// Frequency:       Every hour (lookback 4 hours), the fastest schedule for Defender data
+// Why not NRT:     It cannot be NRT: it correlates two sets of events, and NRT does not allow joins.
+
+// Tune here: add known-good values
+let ExcludedDevices = dynamic([]);
+let Sessions = DeviceProcessEvents
+| where ingestion_time() > ago(4h)
+| where FileName in~ ("QuickAssist.exe","RemoteHelp.exe","AnyDesk.exe","TeamViewer.exe","ScreenConnect.WindowsClient.exe")
+| project DeviceId, SessionStart = Timestamp, Tool = FileName;
+DeviceProcessEvents
+| where ingestion_time() > ago(4h)
+| where DeviceName !in~ (ExcludedDevices)
+| where FileName in~ ("whoami.exe","systeminfo.exe","nltest.exe","net.exe","ipconfig.exe","quser.exe","reg.exe")
+| join kind=inner Sessions on DeviceId
+| where Timestamp between (SessionStart .. SessionStart + 20m)
+| summarize Commands = make_set(ProcessCommandLine, 30), Tools = dcount(FileName), arg_max(Timestamp, ReportId, AccountName, AccountSid) by DeviceId, DeviceName, Tool, SessionStart
+| where Tools >= 3

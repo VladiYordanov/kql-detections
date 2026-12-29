@@ -1,0 +1,18 @@
+// Payload or scheduled task written to SYSVOL or NETLOGON
+// Severity:        Critical
+// MITRE ATT&CK:    T1484.001 Domain or Tenant Policy Modification: Group Policy Modification; T1053.005 Scheduled Task/Job: Scheduled Task; T1486 Data Encrypted for Impact
+// Tactics:         Defense Impairment, Execution, Impact, Persistence, Privilege Escalation
+// Requires:        Defender for Endpoint
+// Description:     The Gentlemen (and others) push a GPO-scheduled task from NETLOGON/SYSVOL to run the encryptor domain-wide.
+// False positives: Legitimate GPO edits occur; match them to change windows.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceFileEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where FolderPath !has @"\GroupPolicy\DataStore\"
+| where ActionType in ("FileCreated","FileModified","FileRenamed")
+| where (FolderPath has @"\SYSVOL\" or FolderPath has @"\NETLOGON\")
+| where FileName endswith ".exe" or FileName endswith ".dll" or FileName endswith ".bat" or FileName endswith ".ps1" or FileName endswith ".cmd" or FileName endswith ".vbs" or FileName endswith ".msi" or FileName =~ "ScheduledTasks.xml"
+| project Timestamp, DeviceId, DeviceName, FileName, FolderPath, SHA256, RequestAccountName, RequestSourceIP, InitiatingProcessFileName, ReportId

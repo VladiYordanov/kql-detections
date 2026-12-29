@@ -1,0 +1,18 @@
+// npm lifecycle script launching Bun or a downloader
+// Severity:        High
+// MITRE ATT&CK:    T1195.001 Supply Chain Compromise: Compromise Software Dependencies and Development Tools; T1059.007 Command and Scripting Interpreter: JavaScript
+// Tactics:         Execution, Initial Access
+// Requires:        Defender for Endpoint
+// Description:     Shai-Hulud family worms (including ChainDrop, August 2026) run Bun-based payloads from preinstall hooks.
+// False positives: Projects that really use Bun will match; scope to CI runners and developer hosts.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceProcessEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where (InitiatingProcessCommandLine has "npm install" or InitiatingProcessCommandLine has "npm i" or InitiatingProcessCommandLine has "npm ci" or InitiatingProcessCommandLine has "npm-cli.js" or InitiatingProcessCommandLine has "yarn.js" or InitiatingProcessCommandLine has "pnpm install" or InitiatingProcessCommandLine has "yarn" or InitiatingProcessCommandLine has "preinstall" or InitiatingProcessCommandLine has "postinstall" or InitiatingProcessCommandLine has "setup_bun")
+    or tolower(InitiatingProcessParentFileName) in ("npm.exe", "npm", "pnpm", "yarn")
+    or (tolower(FileName) in ("bun", "bun.exe") and tolower(InitiatingProcessFileName) in ("node", "node.exe"))
+| where tolower(FileName) in ("bun", "bun.exe") or (ProcessCommandLine has "bun.sh/install" or ProcessCommandLine has "setup_bun" or ProcessCommandLine has "bun_environment" or ProcessCommandLine has "curl " or ProcessCommandLine has "wget ")
+| project Timestamp, DeviceId, DeviceName, AccountName, AccountSid, FileName, ProcessCommandLine, InitiatingProcessCommandLine, ReportId

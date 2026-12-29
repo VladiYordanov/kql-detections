@@ -1,0 +1,18 @@
+// Encoded or download-cradle PowerShell from an unusual parent
+// Severity:        Medium
+// MITRE ATT&CK:    T1059.001 Command and Scripting Interpreter: PowerShell; T1027.010 Obfuscated Files or Information: Command Obfuscation
+// Tactics:         Execution, Stealth
+// Requires:        Defender for Endpoint
+// Description:     Malware and phishing documents launch PowerShell with encoded or fetch-and-run arguments.
+// False positives: Management agents and installers that use -EncodedCommand.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceProcessEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where tolower(FileName) in ("powershell.exe", "pwsh.exe")
+| where ProcessCommandLine matches regex @"(?i)\s[-/]e(c|n[a-z]*)?\s+['""]?[A-Za-z0-9+/=]{40,}"
+    or ((ProcessCommandLine has "DownloadString" or ProcessCommandLine has "DownloadData" or ProcessCommandLine has "irm" or ProcessCommandLine has "iwr" or ProcessCommandLine has "Invoke-RestMethod" or ProcessCommandLine has "Invoke-WebRequest") and (ProcessCommandLine has "iex" or ProcessCommandLine has "Invoke-Expression"))
+| where tolower(InitiatingProcessFileName) in ("winword.exe", "excel.exe", "outlook.exe", "wscript.exe", "mshta.exe", "wmiprvse.exe", "explorer.exe", "node.exe", "msiexec.exe", "python.exe", "powerpnt.exe", "onenote.exe", "cmd.exe", "conhost.exe", "pcalua.exe", "w3wp.exe", "sqlservr.exe", "wsmprovhost.exe")
+| project Timestamp, DeviceId, DeviceName, AccountName, AccountSid, ProcessCommandLine, InitiatingProcessFileName, ReportId

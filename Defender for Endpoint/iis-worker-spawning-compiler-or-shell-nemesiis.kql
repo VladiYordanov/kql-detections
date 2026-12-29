@@ -1,0 +1,17 @@
+// IIS worker spawning compiler or shell (NemesIIS)
+// Severity:        Critical
+// MITRE ATT&CK:    T1190 Exploit Public-Facing Application; T1505.003 Server Software Component: Web Shell
+// Tactics:         Initial Access, Persistence
+// Requires:        Defender for Endpoint
+// Description:     CVE-2026-142748 (NemesIIS), patched December 2026 and exploited quickly; vendors report w3wp.exe launching compilers and shells.
+// False positives: vbc.exe can appear during normal ASP.NET compilation; cmd, PowerShell and MSBuild are far stronger. Rotate machineKey values after any confirmed hit.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceProcessEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where InitiatingProcessFileName =~ "w3wp.exe"
+| where tolower(FileName) in ("cmd.exe", "powershell.exe", "pwsh.exe", "msbuild.exe", "vbc.exe", "wscript.exe", "cscript.exe", "certutil.exe", "whoami.exe", "net.exe", "net1.exe", "nltest.exe", "curl.exe", "bitsadmin.exe", "rundll32.exe", "regsvr32.exe", "mshta.exe", "tasklist.exe", "systeminfo.exe", "ipconfig.exe", "hostname.exe")
+    or (FileName =~ "csc.exe" and ProcessCommandLine !contains @"\Temporary ASP.NET Files\")
+| project Timestamp, DeviceId, DeviceName, AccountName, AccountSid, FileName, ProcessCommandLine, InitiatingProcessCommandLine, ReportId

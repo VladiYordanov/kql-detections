@@ -1,0 +1,17 @@
+// Mshta running remote or inline script
+// Severity:        High
+// MITRE ATT&CK:    T1218.005 System Binary Proxy Execution: Mshta
+// Tactics:         Stealth
+// Requires:        Defender for Endpoint
+// Description:     mshta.exe fetching a remote HTA or running script from the command line.
+// False positives: Legacy internal HTA applications.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceProcessEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where FileName =~ "mshta.exe" or ProcessVersionInfoOriginalFileName =~ "MSHTA.EXE"
+| where (ProcessCommandLine has "http://" or ProcessCommandLine has "https://" or ProcessCommandLine has "javascript:" or ProcessCommandLine has "vbscript:" or ProcessCommandLine has "about:")
+    or ProcessCommandLine contains ".hta" or ProcessCommandLine contains @"\\"
+| project Timestamp, DeviceId, DeviceName, AccountName, AccountSid, FileName, ProcessCommandLine, InitiatingProcessFileName, ReportId

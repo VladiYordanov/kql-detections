@@ -1,0 +1,16 @@
+// Office application spawning a script interpreter
+// Severity:        High
+// MITRE ATT&CK:    T1204.002 User Execution: Malicious File; T1059 Command and Scripting Interpreter
+// Tactics:         Execution
+// Requires:        Defender for Endpoint
+// Description:     A document starting a shell or script host.
+// False positives: Business macros that call scripts.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceProcessEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where tolower(InitiatingProcessFileName) in ("winword.exe", "excel.exe", "powerpnt.exe", "onenote.exe", "msaccess.exe", "outlook.exe", "mspub.exe", "visio.exe")
+| where tolower(FileName) in ("cmd.exe", "powershell.exe", "pwsh.exe", "wscript.exe", "cscript.exe", "mshta.exe", "rundll32.exe", "regsvr32.exe", "curl.exe", "certutil.exe", "bitsadmin.exe", "msbuild.exe", "schtasks.exe", "wmic.exe")
+| project Timestamp, DeviceId, DeviceName, AccountName, AccountSid, FileName, ProcessCommandLine, InitiatingProcessFileName, ReportId

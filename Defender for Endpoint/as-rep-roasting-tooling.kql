@@ -1,0 +1,15 @@
+// AS-REP roasting tooling
+// Severity:        High
+// MITRE ATT&CK:    T1558.004 Steal or Forge Kerberos Tickets: AS-REP Roasting
+// Tactics:         Credential Access
+// Requires:        Defender for Endpoint
+// Description:     Harvesting hashes from accounts without pre-authentication.
+// False positives: Authorized assessments.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceProcessEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where (ProcessCommandLine has "asreproast" or ProcessCommandLine has "GetNPUsers" or ProcessCommandLine has "Get-ASREPHash")
+| project Timestamp, DeviceId, DeviceName, AccountName, AccountSid, FileName, ProcessCommandLine, InitiatingProcessFileName, ReportId

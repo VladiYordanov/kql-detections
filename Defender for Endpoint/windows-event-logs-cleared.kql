@@ -1,0 +1,16 @@
+// Windows event logs cleared
+// Severity:        High
+// MITRE ATT&CK:    T1685.005 Disable or Modify Tools: Clear Windows Event Logs
+// Tactics:         Defense Impairment
+// Requires:        Defender for Endpoint
+// Description:     Anti-forensics before or after encryption.
+// False positives: Gold-image preparation scripts clear logs.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceProcessEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where (FileName =~ "wevtutil.exe" and ProcessCommandLine matches regex @"(?i)\s""?(cl|clear-log)""?\s")
+    or (ProcessCommandLine has "Clear-EventLog" or ProcessCommandLine has "Remove-EventLog")
+| project Timestamp, DeviceId, DeviceName, AccountName, AccountSid, ProcessCommandLine, InitiatingProcessFileName, ReportId

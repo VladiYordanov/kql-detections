@@ -1,0 +1,17 @@
+// Script host running a file from Downloads or Temp
+// Severity:        Medium
+// MITRE ATT&CK:    T1059.005 Command and Scripting Interpreter: Visual Basic; T1059.007 Command and Scripting Interpreter: JavaScript
+// Tactics:         Execution
+// Requires:        Defender for Endpoint
+// Description:     wscript or cscript running a script the user just received.
+// False positives: Installers that unpack scripts to Temp.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceProcessEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where tolower(FileName) in ("wscript.exe", "cscript.exe")
+| where (ProcessCommandLine has @"\Downloads\" or ProcessCommandLine has @"\AppData\Local\Temp\" or ProcessCommandLine has @"\Temp1_" or ProcessCommandLine has @"\AppData\Roaming\" or ProcessCommandLine has @"\Users\Public\" or ProcessCommandLine has @"\ProgramData\")
+| where (ProcessCommandLine has ".js" or ProcessCommandLine has ".jse" or ProcessCommandLine has ".vbs" or ProcessCommandLine has ".vbe" or ProcessCommandLine has ".wsf")
+| project Timestamp, DeviceId, DeviceName, AccountName, AccountSid, FileName, ProcessCommandLine, InitiatingProcessFileName, ReportId

@@ -1,0 +1,19 @@
+// Remote execution through service or WMI (PsExec / Impacket)
+// Severity:        High
+// MITRE ATT&CK:    T1021.002 Remote Services: SMB/Windows Admin Shares; T1047 Windows Management Instrumentation; T1569.002 System Services: Service Execution
+// Tactics:         Execution, Lateral Movement
+// Requires:        Defender for Endpoint
+// Description:     Primary lateral movement method in ransomware intrusions.
+// False positives: PsExec is used by some admins; restrict by account.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceProcessEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where tolower(InitiatingProcessFileName) in ("wmiprvse.exe", "services.exe", "psexesvc.exe", "mmc.exe")
+| where ProcessCommandLine matches regex @"(?i)cmd(\.exe)?\s+/Q\s+/c.+\\\\127\.0\.0\.1\\(ADMIN|C)\$"
+    or InitiatingProcessFileName =~ "psexesvc.exe"
+    or (ProcessCommandLine has "%COMSPEC%" and ProcessCommandLine has "echo")
+    or (InitiatingProcessFileName =~ "services.exe" and FileName =~ "cmd.exe" and ProcessCommandLine has "echo" and ProcessCommandLine contains "/c ")
+| project Timestamp, DeviceId, DeviceName, AccountName, AccountSid, FileName, ProcessCommandLine, InitiatingProcessFileName, ReportId

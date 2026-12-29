@@ -1,0 +1,20 @@
+// Shadow copy and recovery deletion
+// Severity:        Critical
+// MITRE ATT&CK:    T1490 Inhibit System Recovery
+// Tactics:         Impact
+// Requires:        Defender for Endpoint
+// Description:     Ransomware removes recovery options just before encrypting.
+// False positives: Backup software resizing shadow storage.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceProcessEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where (FileName =~ "vssadmin.exe" and ((ProcessCommandLine has "delete" and ProcessCommandLine has "shadows") or (ProcessCommandLine has "resize" and ProcessCommandLine has "shadowstorage")))
+    or (FileName =~ "wmic.exe" and (ProcessCommandLine has "shadowcopy" and ProcessCommandLine has "delete"))
+    or (FileName =~ "wbadmin.exe" and (ProcessCommandLine has "delete catalog" or ProcessCommandLine has "delete systemstatebackup" or ProcessCommandLine has "delete backup"))
+    or (FileName =~ "bcdedit.exe" and (ProcessCommandLine has "recoveryenabled no" or ProcessCommandLine has "ignoreallfailures"))
+    or (FileName =~ "diskshadow.exe" and (ProcessCommandLine has "delete" and ProcessCommandLine has "shadows"))
+    or (ProcessCommandLine has "Win32_ShadowCopy" and (ProcessCommandLine has "Delete" or ProcessCommandLine has "Remove-WmiObject" or ProcessCommandLine has "Remove-CimInstance"))
+| project Timestamp, DeviceId, DeviceName, AccountName, AccountSid, ProcessCommandLine, InitiatingProcessFileName, ReportId

@@ -1,0 +1,18 @@
+// Scheduled task created from a user-writable path
+// Severity:        Medium
+// MITRE ATT&CK:    T1053.005 Scheduled Task/Job: Scheduled Task
+// Tactics:         Execution, Persistence, Privilege Escalation
+// Requires:        Defender for Endpoint
+// Description:     An intruder keeps access with a task that runs a file any user can write.
+// False positives: Software updaters that run from ProgramData or AppData.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceProcessEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where (FileName =~ "schtasks.exe" and ProcessCommandLine has "create") or ProcessCommandLine has "Register-ScheduledTask"
+| extend Args = iff(ProcessCommandLine matches regex @"(?is)^\s*(""([^""]*\\)?(powershell|pwsh|cmd)(\.exe)?""|([^\s""]*\\)?(powershell|pwsh|cmd)(\.exe)?)(\s+|$)", extract(@"(?is)^\s*(?:""(?:[^""]*\\)?(?:powershell|pwsh|cmd)(?:\.exe)?""|(?:[^\s""]*\\)?(?:powershell|pwsh|cmd)(?:\.exe)?)(?:\s+|$)(.*)$", 1, ProcessCommandLine), ProcessCommandLine)
+| where (Args has @"\AppData\" or Args has @"\Users\Public\" or Args has @"\ProgramData\" or Args has @"\Temp\" or Args has "powershell" or Args has "mshta" or Args has "wscript" or Args has "rundll32" or Args has "%appdata%" or Args has "%localappdata%" or Args has "%temp%" or Args has "%public%" or Args has "%programdata%" or Args has "env:APPDATA" or Args has "env:LOCALAPPDATA" or Args has "env:TEMP" or Args has "env:TMP" or Args has "env:PUBLIC" or Args has "env:ProgramData")
+    or Args contains "http"
+| project Timestamp, DeviceId, DeviceName, AccountName, AccountSid, ProcessCommandLine, InitiatingProcessFileName, ReportId

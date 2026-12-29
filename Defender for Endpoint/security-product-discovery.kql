@@ -1,0 +1,17 @@
+// Security product discovery
+// Severity:        Low
+// MITRE ATT&CK:    T1518.001 Software Discovery: Security Software Discovery
+// Tactics:         Discovery
+// Requires:        Defender for Endpoint
+// Description:     Queries for installed antivirus and EDR.
+// False positives: Inventory agents.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceProcessEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where (ProcessCommandLine has "AntivirusProduct" or ProcessCommandLine has "SecurityCenter2" or ProcessCommandLine has "Get-MpComputerStatus")
+    or ProcessCommandLine matches regex @"(?i)\bsc(\.exe)?""?\s+query\s+""?windefend"
+| where tolower(InitiatingProcessFileName) in ("cmd.exe", "powershell.exe", "wscript.exe", "mshta.exe", "node.exe", "python.exe")
+| project Timestamp, DeviceId, DeviceName, AccountName, AccountSid, FileName, ProcessCommandLine, InitiatingProcessFileName, ReportId

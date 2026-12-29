@@ -1,0 +1,16 @@
+// AMSI or PowerShell logging tampering
+// Severity:        High
+// MITRE ATT&CK:    T1685 Disable or Modify Tools
+// Tactics:         Defense Impairment
+// Requires:        Defender for Endpoint
+// Description:     Command lines that try to switch off script inspection.
+// False positives: Security testing.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceProcessEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where (ProcessCommandLine has "amsiInitFailed" or ProcessCommandLine has "AmsiScanBuffer" or ProcessCommandLine has "AmsiUtils" or ProcessCommandLine has "DisableScriptBlockLogging")
+    or (ProcessCommandLine has "EnableScriptBlockLogging" and (ProcessCommandLine has " 0" or ProcessCommandLine has "/d 0"))
+| project Timestamp, DeviceId, DeviceName, AccountName, AccountSid, FileName, ProcessCommandLine, InitiatingProcessFileName, ReportId

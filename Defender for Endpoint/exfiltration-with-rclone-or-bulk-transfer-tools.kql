@@ -1,0 +1,18 @@
+// Exfiltration with rclone or bulk transfer tools
+// Severity:        High
+// MITRE ATT&CK:    T1567.002 Exfiltration Over Web Service: Exfiltration to Cloud Storage; T1048 Exfiltration Over Alternative Protocol
+// Tactics:         Exfiltration
+// Requires:        Defender for Endpoint
+// Description:     Double-extortion crews including Akira and Qilin affiliates move data with rclone and similar tools before encrypting.
+// False positives: Match on original file name because rclone is often renamed.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceProcessEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where ((ProcessCommandLine has "copy" or ProcessCommandLine has "sync" or ProcessCommandLine has "move") and (ProcessCommandLine has "--transfers" or ProcessCommandLine has "--ignore-existing" or ProcessCommandLine has "--multi-thread-streams" or ProcessCommandLine has "mega:" or ProcessCommandLine has "--no-check-certificate"))
+    or ProcessVersionInfoOriginalFileName =~ "rclone.exe"
+    or tolower(FileName) in ("rclone", "rclone.exe", "megacmd.exe", "megaclient.exe", "megacmdserver.exe", "megasync.exe", "restic.exe")
+    or (FileName =~ "winscp.com" and ProcessCommandLine has "/command")
+| project Timestamp, DeviceId, DeviceName, AccountName, AccountSid, FileName, ProcessCommandLine, ReportId

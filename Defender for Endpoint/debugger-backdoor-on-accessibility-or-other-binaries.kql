@@ -1,0 +1,17 @@
+// Debugger backdoor on accessibility or other binaries
+// Severity:        High
+// MITRE ATT&CK:    T1546.012 Event Triggered Execution: Image File Execution Options Injection; T1546.008 Event Triggered Execution: Accessibility Features
+// Tactics:         Persistence, Privilege Escalation
+// Requires:        Defender for Endpoint
+// Description:     Image File Execution Options debugger set, often on sethc or utilman.
+// False positives: Developer debugging tools.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceRegistryEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where ActionType == "RegistryValueSet"
+| where (RegistryKey has "Image File Execution Options" and RegistryValueName =~ "Debugger")
+    or (RegistryKey has "SilentProcessExit" and RegistryValueName =~ "MonitorProcess")
+| project Timestamp, DeviceId, DeviceName, RegistryKey, RegistryValueData, InitiatingProcessFileName, ReportId

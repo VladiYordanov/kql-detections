@@ -1,0 +1,16 @@
+// DLL sideloading from a user-writable folder
+// Severity:        Medium
+// MITRE ATT&CK:    T1574.001 Hijack Execution Flow: DLL
+// Tactics:         Execution, Stealth
+// Requires:        Defender for Endpoint
+// Description:     Teams help-desk intrusions and many state actors run signed applications beside a malicious DLL.
+// False positives: Check the DLL signature with FileProfile() and exclude known per-user installs.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceImageLoadEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where (FolderPath has @"\AppData\" or FolderPath has @"\ProgramData\" or FolderPath has @"\Users\Public\" or FolderPath has @"\Downloads\" or FolderPath has @"\Temp\")
+| where tolower(FileName) in ("version.dll", "dbghelp.dll", "wininet.dll", "userenv.dll", "cryptsp.dll", "winhttp.dll", "profapi.dll", "dwmapi.dll", "uxtheme.dll", "msimg32.dll")
+| project Timestamp, DeviceId, DeviceName, FileName, FolderPath, SHA256, InitiatingProcessFileName, InitiatingProcessFolderPath, ReportId

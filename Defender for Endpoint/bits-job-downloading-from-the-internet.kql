@@ -1,0 +1,17 @@
+// BITS job downloading from the internet
+// Severity:        Medium
+// MITRE ATT&CK:    T1197 BITS Jobs; T1105 Ingress Tool Transfer
+// Tactics:         Command and Control, Execution, Persistence, Stealth
+// Requires:        Defender for Endpoint
+// Description:     bitsadmin or PowerShell BITS transfers from a URL.
+// False positives: Software update scripts.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceProcessEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where (FileName =~ "bitsadmin.exe" and (ProcessCommandLine has "/transfer" or ProcessCommandLine has "/addfile" or ProcessCommandLine has "/setnotifycmdline"))
+    or ProcessCommandLine has "Start-BitsTransfer"
+| where ProcessCommandLine contains "http" or ProcessCommandLine has "/setnotifycmdline"
+| project Timestamp, DeviceId, DeviceName, AccountName, AccountSid, FileName, ProcessCommandLine, InitiatingProcessFileName, ReportId

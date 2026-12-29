@@ -1,0 +1,17 @@
+// Process deleting itself after a delay
+// Severity:        Medium
+// MITRE ATT&CK:    T1070.004 Indicator Removal: File Deletion
+// Tactics:         Stealth
+// Requires:        Defender for Endpoint
+// Description:     ping or timeout followed by del, used to remove a payload.
+// False positives: Some uninstallers.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceProcessEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where FileName =~ "cmd.exe"
+| where (ProcessCommandLine has "ping " or ProcessCommandLine has "timeout " or ProcessCommandLine has "choice ") and (ProcessCommandLine has "del " or ProcessCommandLine has "erase ")
+| where (InitiatingProcessFolderPath has @"\AppData\" or InitiatingProcessFolderPath has @"\ProgramData\" or InitiatingProcessFolderPath has @"\Users\Public\" or InitiatingProcessFolderPath has @"\Downloads\")
+| project Timestamp, DeviceId, DeviceName, AccountName, AccountSid, FileName, ProcessCommandLine, InitiatingProcessFileName, ReportId

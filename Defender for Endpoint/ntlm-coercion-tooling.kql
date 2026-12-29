@@ -1,0 +1,17 @@
+// NTLM coercion tooling
+// Severity:        High
+// MITRE ATT&CK:    T1187 Forced Authentication
+// Tactics:         Credential Access
+// Requires:        Defender for Endpoint
+// Description:     Tools that force a server to authenticate to the attacker.
+// False positives: Authorized penetration tests.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceProcessEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where (FileName has "petitpotam" or FileName has "printerbug" or FileName has "dfscoerce" or FileName has "coercer")
+    or (ProcessCommandLine has "petitpotam" or ProcessCommandLine has "dfscoerce" or ProcessCommandLine has "SpoolSample" or ProcessCommandLine has "printerbug")
+    or (ProcessCommandLine has "coercer" and ProcessCommandLine has "coerce")
+| project Timestamp, DeviceId, DeviceName, AccountName, AccountSid, FileName, ProcessCommandLine, InitiatingProcessFileName, ReportId

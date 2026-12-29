@@ -1,0 +1,16 @@
+// ESXi administration commands sent from Windows
+// Severity:        High
+// MITRE ATT&CK:    T1675 ESXi Administration Command; T1021.004 Remote Services: SSH
+// Tactics:         Execution, Lateral Movement
+// Requires:        Defender for Endpoint
+// Description:     SSH clients running esxcli or vim-cmd against hypervisors.
+// False positives: Virtualization administrators.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceProcessEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where tolower(FileName) in ("ssh.exe", "plink.exe", "putty.exe")
+| where (ProcessCommandLine has "esxcli" or ProcessCommandLine has "vim-cmd" or ProcessCommandLine has "vmsvc" or ProcessCommandLine has "esxcfg")
+| project Timestamp, DeviceId, DeviceName, AccountName, AccountSid, FileName, ProcessCommandLine, InitiatingProcessFileName, ReportId

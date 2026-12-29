@@ -1,0 +1,16 @@
+// Chat or webhook service used by a script
+// Severity:        High
+// MITRE ATT&CK:    T1102.002 Web Service: Bidirectional Communication; T1567.004 Exfiltration Over Web Service: Exfiltration Over Webhook
+// Tactics:         Command and Control, Exfiltration
+// Requires:        Defender for Endpoint
+// Description:     Telegram, Discord or webhook endpoints contacted by interpreters.
+// False positives: Sanctioned automation that posts alerts.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceNetworkEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where (RemoteUrl has "api.telegram.org" or RemoteUrl has "discord.com" or RemoteUrl has "discordapp.com" or RemoteUrl has "webhook.site" or RemoteUrl has "hooks.slack.com")
+| where tolower(InitiatingProcessFileName) in ("powershell.exe", "pwsh.exe", "python.exe", "pythonw.exe", "node.exe", "curl.exe", "wscript.exe", "mshta.exe", "cscript.exe", "cmd.exe", "rundll32.exe", "certutil.exe")
+| project Timestamp, DeviceId, DeviceName, InitiatingProcessFileName, InitiatingProcessCommandLine, RemoteUrl, ReportId

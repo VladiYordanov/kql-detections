@@ -1,0 +1,25 @@
+// Domain trust and admin discovery burst
+// Severity:        Medium
+// MITRE ATT&CK:    T1482 Domain Trust Discovery; T1069.002 Permission Groups Discovery: Domain Groups; T1087.002 Account Discovery: Domain Account
+// Tactics:         Discovery
+// Requires:        Defender for Endpoint
+// Description:     After gaining a foothold, an intruder maps administrators and trusts within minutes.
+// False positives: Inventory scripts and administrators troubleshooting.
+// Frequency:       Every hour (lookback 4 hours), the fastest schedule for Defender data
+// Why not NRT:     It cannot be NRT: it counts activity across several events, and NRT evaluates one event at a time.
+
+// Tune here: add known-good values
+let ExcludedDevices = dynamic([]);
+DeviceProcessEvents
+| where ingestion_time() > ago(4h)
+| where DeviceName !in~ (ExcludedDevices)
+| where (FileName =~ "nltest.exe" and ProcessCommandLine has_any ("domain_trusts","dclist"))
+    or (FileName in~ ("net.exe","net1.exe") and ProcessCommandLine has_any ("domain admins","enterprise admins","/domain"))
+    or FileName in~ ("adfind.exe","SharpHound.exe") or ProcessVersionInfoOriginalFileName =~ "AdFind.exe"
+    or ProcessCommandLine has_any ("Invoke-BloodHound","Get-ADComputer -Filter","trustedDomain")
+| where not(FileName =~ "net1.exe" and InitiatingProcessFileName =~ "net.exe")
+| mv-expand Shift = dynamic([0,1]) to typeof(long)   // overlapping windows
+| extend TimeWindow = bin(Timestamp + Shift * 450s, 15m) - Shift * 450s
+| summarize Commands = make_set(ProcessCommandLine, 30), Count = dcount(ProcessCommandLine), arg_max(Timestamp, ReportId) by DeviceId, DeviceName, AccountName, AccountSid, TimeWindow
+| where Count >= 3
+| summarize arg_max(Timestamp, *) by DeviceId, DeviceName, AccountName, AccountSid

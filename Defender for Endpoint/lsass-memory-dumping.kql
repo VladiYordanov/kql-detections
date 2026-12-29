@@ -1,0 +1,19 @@
+// LSASS memory dumping
+// Severity:        Critical
+// MITRE ATT&CK:    T1003.001 OS Credential Dumping: LSASS Memory
+// Tactics:         Credential Access
+// Requires:        Defender for Endpoint
+// Description:     Still central to hands-on-keyboard ransomware intrusions.
+// False positives: Also enable the ASR rule that blocks credential stealing from LSASS.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceProcessEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where (ProcessCommandLine has "comsvcs" and ((ProcessCommandLine has "MiniDump" or ProcessCommandLine has "MiniDumpW") or ProcessCommandLine matches regex @"#[-+]?0*24\b"))
+    or ((FileName =~ "rundll32.exe" or ProcessVersionInfoOriginalFileName =~ "RUNDLL32.EXE") and ProcessCommandLine matches regex @",\s*#\+?0*24\b")
+    or (FileName startswith "procdump" and ProcessCommandLine has "lsass")
+    or (ProcessCommandLine has "sekurlsa::" or ProcessCommandLine has "lsassy" or ProcessCommandLine has "nanodump")
+    or (FileName =~ "rdrleakdiag.exe" and ProcessCommandLine has "/fullmemdmp")
+| project Timestamp, DeviceId, DeviceName, AccountName, AccountSid, FileName, ProcessCommandLine, InitiatingProcessFileName, ReportId

@@ -1,0 +1,16 @@
+// Scheduled task created on a remote host
+// Severity:        High
+// MITRE ATT&CK:    T1053.005 Scheduled Task/Job: Scheduled Task; T1021 Remote Services
+// Tactics:         Execution, Lateral Movement, Persistence, Privilege Escalation
+// Requires:        Defender for Endpoint
+// Description:     schtasks with a remote system argument.
+// False positives: Administration scripts.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceProcessEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where FileName =~ "schtasks.exe"
+| where ProcessCommandLine has "create" and ProcessCommandLine matches regex @"(?i)\s[/-]s\s+\S"
+| project Timestamp, DeviceId, DeviceName, AccountName, AccountSid, FileName, ProcessCommandLine, InitiatingProcessFileName, ReportId

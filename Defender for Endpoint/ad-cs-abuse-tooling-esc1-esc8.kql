@@ -1,0 +1,18 @@
+// AD CS abuse tooling (ESC1 / ESC8)
+// Severity:        Critical
+// MITRE ATT&CK:    T1649 Steal or Forge Authentication Certificates
+// Tactics:         Credential Access
+// Requires:        Defender for Endpoint
+// Description:     Microsoft reported 2026 help-desk impersonation intrusions escalating through AD CS ESC1 and ESC8.
+// False positives: Also audit certificate templates that allow requester-supplied subject names.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceProcessEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where FileName startswith "certipy" or FileName =~ "certify.exe"
+    or (ProcessCommandLine has "certipy" or ProcessCommandLine has "ntlmrelayx" or ProcessCommandLine has "/certsrv/certfnsh.asp")
+    or ProcessCommandLine contains "/altname:"
+    or (ProcessCommandLine has "find" and ProcessCommandLine has "/vulnerable")
+| project Timestamp, DeviceId, DeviceName, AccountName, AccountSid, FileName, ProcessCommandLine, ReportId

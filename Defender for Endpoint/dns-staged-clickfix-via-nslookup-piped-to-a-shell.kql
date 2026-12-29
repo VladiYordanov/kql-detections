@@ -1,0 +1,19 @@
+// DNS-staged ClickFix via nslookup piped to a shell
+// Severity:        High
+// MITRE ATT&CK:    T1204.004 User Execution: Malicious Copy and Paste; T1071.004 Application Layer Protocol: DNS
+// Tactics:         Command and Control, Execution
+// Requires:        Defender for Endpoint
+// Description:     Microsoft described a ClickFix variant that pulls its second stage from DNS responses with nslookup.
+// False positives: Network troubleshooting scripts may parse nslookup output; baseline those hosts.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceProcessEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where ProcessCommandLine has "nslookup"
+| where tolower(FileName) in ("cmd.exe", "powershell.exe", "pwsh.exe")
+| where ProcessCommandLine matches regex @"(?i)nslookup[^|&]{0,200}(\||for /f)" or ProcessCommandLine matches regex @"(?i)for /f.{0,100}nslookup"
+| extend Args = iff(ProcessCommandLine matches regex @"(?is)^\s*(""([^""]*\\)?(powershell|pwsh|cmd)(\.exe)?""|([^\s""]*\\)?(powershell|pwsh|cmd)(\.exe)?)(\s+|$)", extract(@"(?is)^\s*(?:""(?:[^""]*\\)?(?:powershell|pwsh|cmd)(?:\.exe)?""|(?:[^\s""]*\\)?(?:powershell|pwsh|cmd)(?:\.exe)?)(?:\s+|$)(.*)$", 1, ProcessCommandLine), ProcessCommandLine)
+| where (Args has "findstr" or Args has "iex" or Args has "Invoke-Expression" or Args has "cmd" or Args has "powershell" or Args has "pwsh" or Args has "call " or Args has "comspec") or Args matches regex @"(?i)\bdo\s+\(?\s*@?%%?[a-z]\b"
+| project Timestamp, DeviceId, DeviceName, AccountName, AccountSid, ProcessCommandLine, InitiatingProcessFileName, ReportId

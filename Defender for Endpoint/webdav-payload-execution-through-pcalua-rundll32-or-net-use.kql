@@ -1,0 +1,18 @@
+// WebDAV payload execution through pcalua, rundll32 or net use
+// Severity:        High
+// MITRE ATT&CK:    T1202 Indirect Command Execution; T1218.011 System Binary Proxy Execution: Rundll32
+// Tactics:         Stealth
+// Requires:        Defender for Endpoint
+// Description:     Recent ClickFix variants mount attacker WebDAV shares and load stealer DLLs, using pcalua.exe to break the parent-process chain.
+// False positives: Exclude sanctioned SharePoint/WebDAV hosts.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceProcessEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where (tolower(FileName) in ("rundll32.exe", "regsvr32.exe", "mshta.exe", "pcalua.exe", "cmd.exe", "net.exe", "net1.exe", "powershell.exe", "pwsh.exe") and ProcessCommandLine matches regex @"(?i)\\\\[^\\\s""]+@(SSL(@\d{1,5})?|\d{1,5})\\")
+    or (tolower(FileName) in ("rundll32.exe", "regsvr32.exe", "mshta.exe", "pcalua.exe", "cmd.exe", "net.exe", "net1.exe", "powershell.exe", "pwsh.exe") and (ProcessCommandLine has "@SSL" or ProcessCommandLine has "DavWWWRoot" or ProcessCommandLine has "@80\\" or ProcessCommandLine has "@443\\"))
+    or (FileName =~ "net.exe" and ProcessCommandLine has "use" and ProcessCommandLine contains "http")
+    or (InitiatingProcessFileName =~ "pcalua.exe" and tolower(FileName) in ("rundll32.exe", "powershell.exe", "cmd.exe", "mshta.exe"))
+| project Timestamp, DeviceId, DeviceName, AccountName, AccountSid, FileName, ProcessCommandLine, InitiatingProcessCommandLine, ReportId

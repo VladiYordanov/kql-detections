@@ -1,0 +1,20 @@
+// Defender Antivirus tampering
+// Severity:        Critical
+// MITRE ATT&CK:    T1685 Disable or Modify Tools
+// Tactics:         Defense Impairment
+// Requires:        Defender for Endpoint
+// Description:     Before encrypting or stealing data, an intruder weakens antivirus.
+// False positives: Installers and administrators adding approved exclusions.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceProcessEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where ((ProcessCommandLine has "Set-MpPreference" or ProcessCommandLine has "Add-MpPreference") and (
+        ProcessCommandLine matches regex @"(?i)\bDisable(RealtimeMonitoring|BehaviorMonitoring|IOAVProtection|IntrusionPreventionSystem|ScriptScanning|BlockAtFirstSeen)\b['""]?(\s*[:=]\s*|\s+)['""]?(\$[^f\s]|[^$0\s:='""])"
+        or (ProcessCommandLine has "ExclusionPath" or ProcessCommandLine has "ExclusionProcess" or ProcessCommandLine has "ExclusionExtension" or ProcessCommandLine has "MAPSReporting" or ProcessCommandLine has "SubmitSamplesConsent" or ProcessCommandLine has "EnableControlledFolderAccess")))
+    or (FileName =~ "MpCmdRun.exe" and ProcessCommandLine has "RemoveDefinitions")
+    or (ProcessCommandLine has "WinDefend" and (ProcessCommandLine has "stop" or ProcessCommandLine has "delete" or ProcessCommandLine has "disabled"))
+    or (ProcessCommandLine has @"Windows Defender" and (ProcessCommandLine has "DisableAntiSpyware" or ProcessCommandLine has "DisableRealtimeMonitoring"))
+| project Timestamp, DeviceId, DeviceName, AccountName, AccountSid, ProcessCommandLine, InitiatingProcessFileName, ReportId

@@ -1,0 +1,22 @@
+// Unapproved remote management agent
+// Severity:        Medium
+// MITRE ATT&CK:    T1219.002 Remote Access Tools: Remote Desktop Software
+// Tactics:         Command and Control
+// Requires:        Defender for Endpoint
+// Description:     ScreenConnect, MeshAgent, Zoho Assist and similar are heavily abused (for example the SMOKE#SCREEN and Anubis activity).
+// False positives: Remove the products your IT department sanctions before enabling.
+// Frequency:       Every hour (lookback 4 hours), the fastest schedule for Defender data
+// Why not NRT:     It cannot be NRT: this data is so frequent that one alert per event would flood the queue, so results are grouped.
+
+// Tune here: add known-good values
+let ExcludedDevices = dynamic([]);
+let ApprovedTools = dynamic([]);   // file names your IT team approved, lowercase
+DeviceProcessEvents
+| where ingestion_time() > ago(4h)
+| where DeviceName !in~ (ExcludedDevices)
+| where FileName has_any ("ScreenConnect","MeshAgent","ZohoURS","ZA_Access","AteraAgent","SimpleHelp","Splashtop","rustdesk","NetSupport","ngrok","AnyDesk","TeamViewer")
+    or (FileName =~ "client32.exe" and FolderPath has_any (@"\AppData\",@"\ProgramData\",@"\Users\Public\",@"\Temp\"))
+    or FileName startswith "Splashtop" or FileName startswith "ZohoURS"
+    or FolderPath has_any (@"\Splashtop\",@"\JWrapper-Remote Access\",@"\SimpleHelp\")
+| where tolower(FileName) !in (ApprovedTools)
+| summarize arg_min(Timestamp, ReportId, FolderPath, ProcessCommandLine) by DeviceId, DeviceName, FileName

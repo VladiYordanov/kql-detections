@@ -1,0 +1,18 @@
+// Local account added to Administrators
+// Severity:        High
+// MITRE ATT&CK:    T1136.001 Create Account: Local Account; T1098.007 Account Manipulation: Additional Local or Domain Groups
+// Tactics:         Persistence, Privilege Escalation
+// Requires:        Defender for Endpoint
+// Description:     Command-line creation or elevation of a local administrator.
+// False positives: Provisioning and help desk scripts.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceProcessEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where tolower(FileName) in ("net.exe", "net1.exe", "powershell.exe", "pwsh.exe")
+| where (ProcessCommandLine has "localgroup" and ProcessCommandLine has "administrators" and ProcessCommandLine has "/add")
+    or (ProcessCommandLine has "Add-LocalGroupMember" and ((ProcessCommandLine has "Administrators" or ProcessCommandLine has "S-1-5-32-544")
+        or (ProcessCommandLine matches regex @"(?i)-(Group|Name)\s+[""']?(Users|Performance Log Users|Performance Monitor Users|Event Log Readers|docker-users)\b") == false))
+| project Timestamp, DeviceId, DeviceName, AccountName, AccountSid, FileName, ProcessCommandLine, InitiatingProcessFileName, ReportId

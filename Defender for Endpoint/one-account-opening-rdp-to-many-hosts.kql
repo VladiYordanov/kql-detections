@@ -1,0 +1,23 @@
+// One account opening RDP to many hosts
+// Severity:        Medium
+// MITRE ATT&CK:    T1021.001 Remote Services: Remote Desktop Protocol
+// Tactics:         Lateral Movement
+// Requires:        Defender for Endpoint
+// Description:     Stolen VPN and domain credentials are typically followed by RDP spread.
+// False positives: Exclude jump servers and administrator tiers that do this normally.
+// Frequency:       Every hour (lookback 4 hours), the fastest schedule for Defender data
+// Why not NRT:     It cannot be NRT: it counts activity across several events, and NRT evaluates one event at a time.
+
+// Tune here: add known-good values
+let ExcludedDevices = dynamic([]);
+let ExcludedSourceIPs = dynamic([]);
+DeviceLogonEvents
+| where ingestion_time() > ago(4h)
+| where DeviceName !in~ (ExcludedDevices)
+| where LogonType == "RemoteInteractive" and ActionType == "LogonSuccess"
+| where RemoteIP !in (ExcludedSourceIPs)
+| mv-expand Shift = dynamic([0,1]) to typeof(long)   // overlapping windows
+| extend TimeWindow = bin(Timestamp + Shift * 30m, 1h) - Shift * 30m
+| summarize Hosts = dcount(DeviceId), HostList = make_set(DeviceName, 30), SourceIPs = make_set(RemoteIP, 30), arg_max(Timestamp, ReportId, DeviceId) by AccountName, AccountSid, TimeWindow
+| where Hosts >= 5
+| summarize arg_max(Timestamp, *) by AccountName, AccountSid

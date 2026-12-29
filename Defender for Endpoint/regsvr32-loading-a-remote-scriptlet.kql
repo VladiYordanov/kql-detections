@@ -1,0 +1,16 @@
+// Regsvr32 loading a remote scriptlet
+// Severity:        High
+// MITRE ATT&CK:    T1218.010 System Binary Proxy Execution: Regsvr32
+// Tactics:         Stealth
+// Requires:        Defender for Endpoint
+// Description:     Regsvr32 used to run a scriptlet from a URL.
+// False positives: Rare.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceProcessEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where FileName =~ "regsvr32.exe"
+| where ProcessCommandLine has "scrobj" or (ProcessCommandLine has "/i:http" or ProcessCommandLine has "-i:http" or ProcessCommandLine has "/i:https" or ProcessCommandLine has "-i:https")
+| project Timestamp, DeviceId, DeviceName, AccountName, AccountSid, FileName, ProcessCommandLine, InitiatingProcessFileName, ReportId

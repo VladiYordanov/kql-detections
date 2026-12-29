@@ -1,0 +1,16 @@
+// Windows Firewall disabled
+// Severity:        High
+// MITRE ATT&CK:    T1686.003 Disable or Modify System Firewall: Windows Host Firewall
+// Tactics:         Defense Impairment
+// Requires:        Defender for Endpoint
+// Description:     Firewall turned off from the command line.
+// False positives: Troubleshooting by administrators.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceProcessEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where (FileName =~ "netsh.exe" and ProcessCommandLine contains "firewall" and (ProcessCommandLine has "state off" or ProcessCommandLine has "opmode disable" or ProcessCommandLine has "opmode mode=disable"))
+    or (ProcessCommandLine has "Set-NetFirewallProfile" and (ProcessCommandLine has "-Enabled False" or ProcessCommandLine has "-Enabled 0"))
+| project Timestamp, DeviceId, DeviceName, AccountName, AccountSid, FileName, ProcessCommandLine, InitiatingProcessFileName, ReportId

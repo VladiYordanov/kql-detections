@@ -1,0 +1,16 @@
+// Shell started by a WinRM session
+// Severity:        Medium
+// MITRE ATT&CK:    T1021.006 Remote Services: Windows Remote Management
+// Tactics:         Lateral Movement
+// Requires:        Defender for Endpoint
+// Description:     Remote PowerShell spawning further tools.
+// False positives: Remote management platforms.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceProcessEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where InitiatingProcessFileName =~ "wsmprovhost.exe"
+| where tolower(FileName) in ("cmd.exe", "powershell.exe", "net.exe", "whoami.exe", "nltest.exe", "rundll32.exe", "schtasks.exe", "pwsh.exe", "sc.exe", "reg.exe", "certutil.exe", "wmic.exe", "ipconfig.exe", "hostname.exe")
+| project Timestamp, DeviceId, DeviceName, AccountName, AccountSid, FileName, ProcessCommandLine, InitiatingProcessFileName, ReportId

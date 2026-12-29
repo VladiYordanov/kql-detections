@@ -1,0 +1,21 @@
+// ClickFix / FileFix paste-and-run from Explorer
+// Severity:        High
+// MITRE ATT&CK:    T1204.004 User Execution: Malicious Copy and Paste; T1059.001 Command and Scripting Interpreter: PowerShell
+// Tactics:         Execution
+// Requires:        Defender for Endpoint
+// Description:     Fake CAPTCHA and fake error lures remain a leading delivery route for infostealers and RATs, including via the Run dialog and the Explorer address bar.
+// False positives: Admins launching scripts by hand will match. Check browser history just before execution and the RunMRU registry value.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceProcessEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where tolower(InitiatingProcessFileName) in ("explorer.exe", "chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe")
+| where tolower(FileName) in ("powershell.exe", "pwsh.exe", "cmd.exe", "mshta.exe", "curl.exe", "msiexec.exe", "conhost.exe")
+| where (ProcessCommandLine has "FromBase64String" or ProcessCommandLine has "DownloadString" or ProcessCommandLine has "Invoke-Expression" or ProcessCommandLine has "Invoke-WebRequest" or ProcessCommandLine has "iex" or ProcessCommandLine has "irm" or ProcessCommandLine has "iwr")
+    or ProcessCommandLine contains "http"
+    or (ProcessCommandLine has "curl" and ProcessCommandLine contains "|")
+    or ProcessCommandLine matches regex @"(?i)\s[-/]e(c|n[a-z]*)?\s+['""]?[A-Za-z0-9+/=]{20,}"
+    or ProcessCommandLine matches regex @"(?i)(not a robot|verification|captcha|cloudflare).{0,20}(id|code|✅)"
+| project Timestamp, DeviceId, DeviceName, AccountName, AccountSid, FileName, ProcessCommandLine, ReportId

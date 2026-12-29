@@ -1,0 +1,16 @@
+// Unexpected GitHub Actions self-hosted runner
+// Severity:        High
+// MITRE ATT&CK:    T1543 Create or Modify System Process; T1102 Web Service
+// Tactics:         Command and Control, Persistence, Privilege Escalation
+// Requires:        Defender for Endpoint
+// Description:     Shai-Hulud 2.0 registered infected machines as self-hosted runners for remote command execution.
+// False positives: Register legitimate runner hosts in an exclusion list.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceProcessEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where (ProcessCommandLine has "SHA1HULUD" or ProcessCommandLine has "config.sh --url https://github.com" or ProcessCommandLine has "config.cmd --url https://github.com")
+    or (FileName has "Runner.Listener" and (FolderPath has ".dev-env" or FolderPath has @"\AppData\" or FolderPath has "/tmp/"))
+| project Timestamp, DeviceId, DeviceName, AccountName, AccountSid, FileName, FolderPath, ProcessCommandLine, ReportId

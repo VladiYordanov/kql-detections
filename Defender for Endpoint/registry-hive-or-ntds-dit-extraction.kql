@@ -1,0 +1,19 @@
+// Registry hive or NTDS.dit extraction
+// Severity:        Critical
+// MITRE ATT&CK:    T1003.002 OS Credential Dumping: Security Account Manager; T1003.003 OS Credential Dumping: NTDS
+// Tactics:         Credential Access
+// Requires:        Defender for Endpoint
+// Description:     Domain credential theft ahead of ransomware deployment.
+// False positives: Backup software may create shadow copies; exclude by account and parent.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceProcessEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where (FileName =~ "reg.exe" and (ProcessCommandLine has "save" or ProcessCommandLine has "export") and ProcessCommandLine matches regex @"(?i)(hklm|hkey_local_machine)\\(sam\b|security\b|system\\?([""'\s]|$)|system\\(currentcontrolset|controlset\d{3})(\\control(\\lsa\b|\\?([""'\s]|$))|\\?([""'\s]|$)))")
+    or (FileName =~ "esentutl.exe" and ProcessCommandLine has "vss")
+    or (FileName =~ "ntdsutil.exe" and (ProcessCommandLine has "ifm" or ProcessCommandLine has "ac i ntds" or ProcessCommandLine has "activate instance"))
+    or (ProcessCommandLine has "ntds.dit" and tolower(FileName) in ("cmd.exe", "powershell.exe", "esentutl.exe", "robocopy.exe"))
+    or (FileName =~ "vssadmin.exe" and ProcessCommandLine has "create shadow")
+| project Timestamp, DeviceId, DeviceName, AccountName, AccountSid, FileName, ProcessCommandLine, ReportId

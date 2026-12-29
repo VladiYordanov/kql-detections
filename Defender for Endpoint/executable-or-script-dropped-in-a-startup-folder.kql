@@ -1,0 +1,19 @@
+// Executable or script dropped in a Startup folder
+// Severity:        Medium
+// MITRE ATT&CK:    T1547.001 Boot or Logon Autostart Execution: Registry Run Keys / Startup Folder
+// Tactics:         Persistence, Privilege Escalation
+// Requires:        Defender for Endpoint
+// Description:     Persistence through the Startup folder.
+// False positives: Legitimate application shortcuts.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceFileEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where ActionType in ("FileCreated","FileRenamed")
+| where FolderPath has @"\Start Menu\Programs\Startup\"
+| where FileName endswith ".exe" or FileName endswith ".vbs" or FileName endswith ".js" or FileName endswith ".bat" or FileName endswith ".cmd" or FileName endswith ".ps1" or FileName endswith ".lnk" or FileName endswith ".url" or FileName endswith ".hta" or FileName endswith ".wsf" or FileName endswith ".vbe" or FileName endswith ".jse" or FileName endswith ".scr" or FileName endswith ".dll"
+| where InitiatingProcessFileName !~ "msiexec.exe"
+| where (InitiatingProcessFileName !~ "explorer.exe" or FileName !endswith ".lnk")
+| project Timestamp, DeviceId, DeviceName, FileName, FolderPath, SHA256, InitiatingProcessFileName, ReportId

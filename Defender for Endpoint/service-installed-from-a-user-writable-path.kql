@@ -1,0 +1,17 @@
+// Service installed from a user-writable path
+// Severity:        High
+// MITRE ATT&CK:    T1543.003 Create or Modify System Process: Windows Service
+// Tactics:         Persistence, Privilege Escalation
+// Requires:        Defender for Endpoint
+// Description:     A new Windows service whose binary sits where any user can write.
+// False positives: Some updaters run from ProgramData.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where ActionType == "ServiceInstalled"
+| where FolderPath !startswith @"C:\ProgramData\Microsoft\Windows Defender\"
+| where (FolderPath has @"\Users\" or FolderPath has @"\ProgramData\" or FolderPath has @"\Temp\") or (AdditionalFields has @"\Users\" or AdditionalFields has @"\Temp\" or AdditionalFields has "powershell" or AdditionalFields has "cmd /c")
+| project Timestamp, DeviceId, DeviceName, FileName, FolderPath, AdditionalFields, InitiatingProcessFileName, ReportId

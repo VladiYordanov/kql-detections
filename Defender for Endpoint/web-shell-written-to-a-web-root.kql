@@ -1,0 +1,18 @@
+// Web shell written to a web root
+// Severity:        Critical
+// MITRE ATT&CK:    T1505.003 Server Software Component: Web Shell
+// Tactics:         Persistence
+// Requires:        Defender for Endpoint
+// Description:     Follow-on to IIS, SharePoint and edge-application exploitation.
+// False positives: Exclude deployment pipelines.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceFileEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where ActionType in ("FileCreated","FileModified","FileRenamed")
+| where (FolderPath has @"\inetpub\wwwroot" or FolderPath has @"\Web Server Extensions\" or FolderPath has @"\Exchange Server\V15\FrontEnd" or FolderPath has @"\tomcat\webapps" or FolderPath has @"\aspnet_client") or FolderPath matches regex @"(?i)tomcat[^\\]*\\webapps\\"
+| where FileName matches regex @"(?i)\.(aspx?|ashx|asmx|asax|cshtml|jspx?|php\d?|phtml)$" or FileName =~ "web.config"
+| where tolower(InitiatingProcessFileName) in ("w3wp.exe", "cmd.exe", "powershell.exe", "pwsh.exe", "java.exe", "tomcat8.exe", "tomcat9.exe", "tomcat10.exe", "certutil.exe", "sqlservr.exe", "wscript.exe", "cscript.exe", "umworkerprocess.exe")
+| project Timestamp, DeviceId, DeviceName, FileName, FolderPath, SHA256, InitiatingProcessFileName, ReportId

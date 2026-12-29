@@ -1,0 +1,16 @@
+// Script interpreter or LOLBin connecting to a public address
+// Severity:        Medium
+// MITRE ATT&CK:    T1071.001 Application Layer Protocol: Web Protocols; T1105 Ingress Tool Transfer
+// Tactics:         Command and Control
+// Requires:        Defender for Endpoint
+// Description:     Network egress from binaries that rarely need it.
+// False positives: Some management scripts.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedDevices = dynamic([]);
+DeviceNetworkEvents
+| where tolower(DeviceName) !in (ExcludedDevices)
+| where ActionType in ("ConnectionSuccess","ConnectionFailed","ConnectionRequest") and RemoteIPType == "Public"
+| where tolower(InitiatingProcessFileName) in ("mshta.exe", "regsvr32.exe", "rundll32.exe", "certutil.exe", "wscript.exe", "cscript.exe", "msbuild.exe", "installutil.exe", "cmstp.exe", "odbcconf.exe")
+| project Timestamp, DeviceId, DeviceName, InitiatingProcessFileName, InitiatingProcessCommandLine, RemoteIP, RemoteUrl, RemotePort, ReportId
