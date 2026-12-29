@@ -1,0 +1,15 @@
+// User clicked through a Safe Links warning
+// Severity:        High
+// MITRE ATT&CK:    T1204.001 User Execution: Malicious Link
+// Tactics:         Execution
+// Requires:        Defender for Office 365
+// Description:     A blocked URL the user chose to open anyway.
+// False positives: Disputed classifications.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedUsers = dynamic([]);
+UrlClickEvents
+| where tolower(AccountUpn) !in (ExcludedUsers)
+| where IsClickedThrough
+| project Timestamp, AccountUpn, Url, ThreatTypes, IPAddress, NetworkMessageId, ReportId

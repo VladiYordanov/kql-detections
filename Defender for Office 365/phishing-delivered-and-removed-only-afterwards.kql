@@ -1,0 +1,15 @@
+// Phishing delivered and removed only afterwards
+// Severity:        Medium
+// MITRE ATT&CK:    T1566.002 Phishing: Spearphishing Link
+// Tactics:         Initial Access
+// Requires:        Defender for Office 365
+// Description:     Messages pulled after delivery, where users may already have acted.
+// False positives: None, but volume can be high.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedRecipients = dynamic([]);
+EmailPostDeliveryEvents
+| where tolower(RecipientEmailAddress) !in (ExcludedRecipients)
+| where ActionType has "ZAP" and ThreatTypes has "Phish"
+| project Timestamp, NetworkMessageId, RecipientEmailAddress, ActionType, ActionResult, ReportId

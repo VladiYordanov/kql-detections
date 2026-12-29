@@ -1,0 +1,17 @@
+// Email or Teams lure linking to device code sign-in
+// Severity:        High
+// MITRE ATT&CK:    T1566.002 Phishing: Spearphishing Link
+// Tactics:         Initial Access
+// Requires:        Defender for Office 365
+// Description:     Device code phishing kits (for example EvilTokens) send victims to the genuine Microsoft device login page.
+// False positives: Device-code use by IoT, CLI or meeting-room sign-ins is legitimate; external senders make it far more suspicious.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedUsers = dynamic([]);
+UrlClickEvents
+| where tolower(AccountUpn) !in (ExcludedUsers)
+| where (Url has "microsoft.com/devicelogin" or Url has "login.microsoft.com/device" or Url has "aka.ms/devicelogin" or Url has "oauth2/deviceauth")
+    or (tostring(UrlChain) has "microsoft.com/devicelogin" or tostring(UrlChain) has "login.microsoft.com/device" or tostring(UrlChain) has "aka.ms/devicelogin" or tostring(UrlChain) has "oauth2/deviceauth")
+| where ActionType in ("ClickAllowed","UrlScanInProgress") or IsClickedThrough
+| project Timestamp, AccountUpn, Workload, Url, UrlChain, IPAddress, NetworkMessageId, ReportId

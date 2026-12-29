@@ -1,0 +1,18 @@
+// Delivered attachment of a high-risk type
+// Severity:        Medium
+// MITRE ATT&CK:    T1566.001 Phishing: Spearphishing Attachment
+// Tactics:         Initial Access
+// Requires:        Defender for Office 365
+// Description:     HTML, SVG, disk image and script attachments that reached users.
+// False positives: Business partners that send HTML files.
+// Frequency:       Every hour (lookback 4 hours), the fastest schedule for Defender data
+// Why not NRT:     It cannot be NRT: it correlates two sets of events, and NRT does not allow joins.
+
+// Tune here: add known-good values
+let ExcludedRecipients = dynamic([]);
+EmailAttachmentInfo
+| where ingestion_time() > ago(4h)
+| where RecipientEmailAddress !in~ (ExcludedRecipients)
+| where FileName endswith ".html" or FileName endswith ".htm" or FileName endswith ".svg" or FileName endswith ".iso" or FileName endswith ".img" or FileName endswith ".vhd" or FileName endswith ".js" or FileName endswith ".lnk" or FileName endswith ".one" or FileName endswith ".exe" or FileName endswith ".scr" or FileName endswith ".msi" or FileName endswith ".hta" or FileName endswith ".vbs" or FileName endswith ".vbe" or FileName endswith ".jse" or FileName endswith ".wsf" or FileName endswith ".bat" or FileName endswith ".cmd" or FileName endswith ".ps1" or FileName endswith ".vhdx" or FileName endswith ".shtml" or FileName endswith ".xhtml" or FileName endswith ".rdp" or FileName endswith ".url"
+| join kind=inner (EmailEvents | where Timestamp > ago(2d) | where EmailDirection == "Inbound" and DeliveryAction in ("Delivered","Junked") | project NetworkMessageId, RecipientEmailAddress, Subject) on NetworkMessageId, RecipientEmailAddress
+| project Timestamp, NetworkMessageId, RecipientEmailAddress, SenderFromAddress, FileName, SHA256, Subject, ReportId

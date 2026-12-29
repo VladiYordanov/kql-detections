@@ -1,0 +1,15 @@
+// External sender using an executive display name
+// Severity:        Medium
+// MITRE ATT&CK:    T1684.001 Social Engineering: Impersonation
+// Tactics:         Stealth
+// Requires:        Defender for Office 365
+// Description:     Impersonation by display name. Edit the executive names in the SenderDisplayName line.
+// False positives: Executives using personal mail.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedRecipients = dynamic([]);
+EmailEvents
+| where tolower(RecipientEmailAddress) !in (ExcludedRecipients)
+| where EmailDirection == "Inbound" and (SenderDisplayName has "Example Chief Executive" or SenderDisplayName has "Example Finance Director")
+| project Timestamp, NetworkMessageId, RecipientEmailAddress, SenderDisplayName, SenderFromAddress, Subject, ReportId
