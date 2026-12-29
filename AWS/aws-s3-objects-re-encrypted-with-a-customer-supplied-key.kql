@@ -1,0 +1,25 @@
+// AWS S3 objects re-encrypted with a customer supplied key
+// Severity:        Critical
+// MITRE ATT&CK:    T1486 Data Encrypted for Impact
+// Tactics:         Impact
+// Requires:        Microsoft Sentinel with the AWS connector (AWSCloudTrail), connected to the Defender portal; CloudTrail S3 data events
+// Description:     Many objects were written with encryption keys that only the caller holds, a cloud ransomware method.
+// False positives: Applications that use SSE-C by design.
+// Frequency:       Custom: every 5 minutes, lookback 1h
+// Why not NRT:     It cannot be NRT: it counts activity across several events, and NRT evaluates one event at a time.
+
+// Tune here: add known-good values
+let ExcludedArns = dynamic([]);
+AWSCloudTrail
+| where ingestion_time() > ago(1h)
+| where UserIdentityArn !in (ExcludedArns) and SessionIssuerArn !in (ExcludedArns)   // roles: list the role ARN
+| where EventSource == "s3.amazonaws.com" and EventName in ("CopyObject","PutObject","CreateMultipartUpload","UploadPart","UploadPartCopy","CompleteMultipartUpload") and isempty(ErrorCode)
+| where RequestParameters has "x-amz-server-side-encryption-customer-algorithm" or AdditionalEventData has "SSE_C"
+| extend Req = parse_json(RequestParameters)
+| extend Bucket = tostring(Req.bucketName), Object = tostring(Req.key)
+| extend ReportId = AwsEventId
+| mv-expand Shift = dynamic([0,1]) to typeof(long)   // overlapping windows
+| extend Window = bin(TimeGenerated + Shift * 5m, 10m) - Shift * 5m
+| summarize Objects = dcount(Object), arg_max(TimeGenerated, ReportId, UserAgent) by UserIdentityArn, SourceIpAddress, Bucket, Window
+| where Objects >= 10
+| summarize arg_max(TimeGenerated, *) by UserIdentityArn, SourceIpAddress, Bucket

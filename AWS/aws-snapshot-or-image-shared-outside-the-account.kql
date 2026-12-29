@@ -1,0 +1,24 @@
+// AWS snapshot or image shared outside the account
+// Severity:        Critical
+// MITRE ATT&CK:    T1537 Transfer Data to Cloud Account
+// Tactics:         Exfiltration
+// Requires:        Microsoft Sentinel with the AWS connector (AWSCloudTrail), connected to the Defender portal
+// Description:     A disk snapshot, machine image or database snapshot was shared with another account or made public.
+// False positives: Backup or golden image sharing inside your organisation. Add those accounts to the trusted list.
+// Frequency:       Custom: every 5 minutes, lookback 1h
+// Why not NRT:     It cannot be NRT: it checks each item inside an array (mv-expand or mv-apply), which NRT does not support.
+
+// Tune here: add known-good values
+let ExcludedArns = dynamic([]);
+let TrustedAccounts = dynamic([]);
+AWSCloudTrail
+| where ingestion_time() > ago(1h)
+| where UserIdentityArn !in (ExcludedArns) and SessionIssuerArn !in (ExcludedArns)   // roles: list the role ARN
+| where EventName in ("ModifySnapshotAttribute","ModifyImageAttribute","ModifyDBSnapshotAttribute","ModifyDBClusterSnapshotAttribute") and isempty(ErrorCode)
+| extend Req = parse_json(RequestParameters)
+| extend Added = coalesce(Req.createVolumePermission.add.items, Req.launchPermission.add.items, Req.valuesToAdd)
+| where isnotempty(tostring(Added))
+| mv-expand Target = Added
+| extend SharedWith = coalesce(tostring(Target.userId), tostring(Target.group), tostring(Target.organizationArn), tostring(Target.organizationalUnitArn), tostring(Target))
+| where SharedWith !in (TrustedAccounts)
+| project TimeGenerated, ReportId = AwsEventId, EventName, UserIdentityType, UserIdentityArn, UserIdentityUserName, SourceIpAddress, UserAgent, RecipientAccountId, AWSRegion, SharedWith, RequestParameters

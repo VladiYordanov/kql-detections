@@ -1,0 +1,15 @@
+// AWS encryption key disabled or scheduled for deletion
+// Severity:        Critical
+// MITRE ATT&CK:    T1485 Data Destruction
+// Tactics:         Impact
+// Requires:        Microsoft Sentinel with the AWS connector (AWSCloudTrail), connected to the Defender portal
+// Description:     A KMS key was disabled or scheduled for deletion, which can make data unreadable.
+// False positives: Key retirement under change control, including teardown of temporary CloudFormation or CDK stacks.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedArns = dynamic([]);
+AWSCloudTrail
+| where UserIdentityArn !in (ExcludedArns) and SessionIssuerArn !in (ExcludedArns)   // roles: list the role ARN
+| where EventSource == "kms.amazonaws.com" and EventName in ("ScheduleKeyDeletion","DisableKey","DeleteImportedKeyMaterial") and isempty(ErrorCode)
+| project TimeGenerated, ReportId = AwsEventId, EventName, UserIdentityType, UserIdentityArn, UserIdentityUserName, SourceIpAddress, UserAgent, RecipientAccountId, AWSRegion, RequestParameters

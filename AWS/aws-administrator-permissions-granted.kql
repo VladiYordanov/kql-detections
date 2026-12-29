@@ -1,0 +1,25 @@
+// AWS administrator permissions granted
+// Severity:        High
+// MITRE ATT&CK:    T1098.003 Account Manipulation: Additional Cloud Roles
+// Tactics:         Persistence, Privilege Escalation
+// Requires:        Microsoft Sentinel with the AWS connector (AWSCloudTrail), connected to the Defender portal
+// Description:     The AdministratorAccess policy was attached, or a policy allowing every action was written.
+// False positives: Approved role provisioning.
+// Frequency:       Custom: every 5 minutes, lookback 1h
+// Why not NRT:     It cannot be NRT: it checks each item inside an array (mv-expand or mv-apply), which NRT does not support.
+
+// Tune here: add known-good values
+let ExcludedArns = dynamic([]);
+AWSCloudTrail
+| where ingestion_time() > ago(1h)
+| where UserIdentityArn !in (ExcludedArns) and SessionIssuerArn !in (ExcludedArns)   // roles: list the role ARN
+| where EventSource == "iam.amazonaws.com" and isempty(ErrorCode)
+| extend Req = parse_json(RequestParameters)
+| extend PolicyArn = tostring(Req.policyArn), Statements = parse_json(tostring(Req.policyDocument)).Statement
+| extend Statements = iff(gettype(Statements) == "array", Statements, pack_array(Statements))
+| mv-apply S = Statements on (
+    extend A = iff(gettype(S.Action) == "array", S.Action, pack_array(S.Action))
+    | summarize FullCount = countif(tostring(S.Effect) == "Allow" and (set_has_element(A, "*") or set_has_element(A, "*:*") or (isnotnull(S.NotAction) and (tostring(S.Resource) == "*" or set_has_element(S.Resource, "*"))))))
+| where (EventName in ("AttachUserPolicy","AttachRolePolicy","AttachGroupPolicy") and PolicyArn endswith ":policy/AdministratorAccess")
+    or (EventName in ("PutUserPolicy","PutRolePolicy","PutGroupPolicy","CreatePolicy","CreatePolicyVersion") and FullCount > 0)
+| project TimeGenerated, ReportId = AwsEventId, EventName, UserIdentityType, UserIdentityArn, UserIdentityUserName, SourceIpAddress, UserAgent, RecipientAccountId, AWSRegion, PolicyArn, RequestParameters

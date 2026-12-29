@@ -1,0 +1,28 @@
+// AWS security group opened to the internet
+// Severity:        High
+// MITRE ATT&CK:    T1686.001 Disable or Modify System Firewall: Cloud Firewall
+// Tactics:         Defense Impairment
+// Requires:        Microsoft Sentinel with the AWS connector (AWSCloudTrail), connected to the Defender portal
+// Description:     An inbound rule allows any address to reach a remote administration or database port, or all ports.
+// False positives: Deliberately public services.
+// Frequency:       Custom: every 5 minutes, lookback 1h
+// Why not NRT:     It cannot be NRT: it checks each item inside an array (mv-expand or mv-apply), which NRT does not support.
+
+// Tune here: add known-good values
+let ExcludedArns = dynamic([]);
+AWSCloudTrail
+| where ingestion_time() > ago(1h)
+| where UserIdentityArn !in (ExcludedArns) and SessionIssuerArn !in (ExcludedArns)   // roles: list the role ARN
+| where EventSource == "ec2.amazonaws.com" and EventName in ("AuthorizeSecurityGroupIngress","ModifySecurityGroupRules") and isempty(ErrorCode)
+| extend Req = parse_json(RequestParameters)
+| extend Rules = iff(EventName == "AuthorizeSecurityGroupIngress", Req.ipPermissions.items, Req.ModifySecurityGroupRulesRequest.SecurityGroupRule)
+| extend Rules = iff(gettype(Rules) == "array", Rules, pack_array(Rules))
+| mv-expand Rule = Rules
+| extend R = iff(EventName == "ModifySecurityGroupRules", Rule.SecurityGroupRule, Rule)
+| extend Protocol = tostring(coalesce(R.ipProtocol, R.IpProtocol)), FromPort = toint(coalesce(R.fromPort, R.FromPort)), ToPort = toint(coalesce(R.toPort, R.ToPort))
+| where tostring(R) matches regex @"""(0\.0\.0\.0/0|0\.0\.0\.0/1|128\.0\.0\.0/1|::/0)"""
+| where Protocol == "-1" or isnull(FromPort)
+    or 22 between (FromPort .. ToPort) or 3389 between (FromPort .. ToPort) or 1433 between (FromPort .. ToPort)
+    or 3306 between (FromPort .. ToPort) or 5432 between (FromPort .. ToPort) or 27017 between (FromPort .. ToPort)
+    or 6379 between (FromPort .. ToPort) or 9200 between (FromPort .. ToPort) or 445 between (FromPort .. ToPort)
+| project TimeGenerated, ReportId = AwsEventId, EventName, UserIdentityType, UserIdentityArn, UserIdentityUserName, SourceIpAddress, UserAgent, RecipientAccountId, AWSRegion, Protocol, FromPort, ToPort, RequestParameters

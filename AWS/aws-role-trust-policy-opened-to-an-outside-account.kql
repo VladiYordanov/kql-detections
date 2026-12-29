@@ -1,0 +1,29 @@
+// AWS role trust policy opened to an outside account
+// Severity:        Critical
+// MITRE ATT&CK:    T1098 Account Manipulation
+// Tactics:         Persistence, Privilege Escalation
+// Requires:        Microsoft Sentinel with the AWS connector (AWSCloudTrail), connected to the Defender portal
+// Description:     A role can now be assumed by another AWS account or by anyone.
+// False positives: Onboarding a supplier that uses cross-account roles. Add its account ID to the trusted list.
+// Frequency:       Custom: every 5 minutes, lookback 1h
+// Why not NRT:     It cannot be NRT: it checks each item inside an array (mv-expand or mv-apply), which NRT does not support.
+
+// Tune here: add known-good values
+let ExcludedArns = dynamic([]);
+let TrustedAccounts = dynamic([]);
+AWSCloudTrail
+| where ingestion_time() > ago(1h)
+| where UserIdentityArn !in (ExcludedArns) and SessionIssuerArn !in (ExcludedArns)   // roles: list the role ARN
+| where EventSource == "iam.amazonaws.com" and EventName in ("UpdateAssumeRolePolicy","CreateRole") and isempty(ErrorCode)
+| extend Statements = parse_json(tostring(coalesce(parse_json(RequestParameters).policyDocument, parse_json(RequestParameters).assumeRolePolicyDocument))).Statement
+| extend Statements = iff(gettype(Statements) == "array", Statements, pack_array(Statements))
+| mv-apply S = Statements on (
+    where tostring(S.Effect) == "Allow"
+    | extend P = S.Principal
+    | extend Aws = iff(tostring(P) == "*", pack_array("*"), iff(gettype(P.AWS) == "array", P.AWS, pack_array(P.AWS)))
+    | mv-expand Entry = Aws to typeof(string)
+    | extend Account = iff(Entry matches regex @"^\d{12}$", Entry, extract(@"^arn:aws[a-z-]*:(?:iam|sts)::(\d{12}):", 1, Entry))
+    | summarize Outside = make_set_if(Account, isnotempty(Account) and Account !in (TrustedAccounts)), AnyCount = countif(Entry == "*"))
+| extend Anyone = AnyCount > 0, Outside = set_difference(Outside, pack_array(RecipientAccountId))
+| where Anyone or array_length(Outside) > 0
+| project TimeGenerated, ReportId = AwsEventId, EventName, UserIdentityType, UserIdentityArn, UserIdentityUserName, SourceIpAddress, UserAgent, RecipientAccountId, AWSRegion, Outside, Anyone, RequestParameters
