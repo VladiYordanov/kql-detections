@@ -1,0 +1,21 @@
+// LDAP reconnaissance burst
+// Severity:        Medium
+// MITRE ATT&CK:    T1087.002 Account Discovery: Domain Account; T1069.002 Permission Groups Discovery: Domain Groups
+// Tactics:         Discovery
+// Requires:        Defender for Identity
+// Description:     One device issuing many different directory queries.
+// False positives: Identity management and inventory servers.
+// Frequency:       Every hour (lookback 4 hours), the fastest schedule for Defender data
+// Why not NRT:     It cannot be NRT: it counts activity across several events, and NRT evaluates one event at a time.
+
+// Tune here: add known-good values
+let ExcludedIPs = dynamic([]);
+IdentityQueryEvents
+| where ingestion_time() > ago(4h)
+| where IPAddress !in (ExcludedIPs)
+| where Protocol == "Ldap"
+| mv-expand Shift = dynamic([0,1]) to typeof(long)   // overlapping windows
+| extend Window = bin(Timestamp + Shift * 5m, 10m) - Shift * 5m
+| summarize Queries = dcount(Query), arg_max(Timestamp, ReportId, AccountUpn) by DeviceName, IPAddress, Window
+| where Queries > 50
+| summarize arg_max(Timestamp, *) by DeviceName, IPAddress

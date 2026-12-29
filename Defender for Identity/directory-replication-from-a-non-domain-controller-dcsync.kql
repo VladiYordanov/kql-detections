@@ -1,0 +1,23 @@
+// Directory replication from a non-domain-controller (DCSync)
+// Severity:        Critical
+// MITRE ATT&CK:    T1003.006 OS Credential Dumping: DCSync
+// Tactics:         Credential Access
+// Requires:        Defender for Identity
+// Description:     Gives the attacker every domain hash.
+// False positives: Exclude Entra Connect servers. Verify the ActionType value exists in your tenant; Defender for Identity also raises its own DCSync alert.
+// Frequency:       Every hour (lookback 4 hours), the fastest schedule for Defender data
+// Why not NRT:     It cannot be NRT: it learns your domain controllers from the data, which needs a second query.
+
+// Tune here: add known-good values
+let ExcludedDevices = dynamic([]);
+let KnownReplicationPartners = dynamic([]);   // REQUIRED: list ALL domain controllers and sync servers, lowercase (the hourly run only sees 4 hours of history)
+let DCs = IdentityDirectoryEvents
+| where Timestamp > ago(30d)
+| where ActionType == "Directory Services replication" and isnotempty(DestinationDeviceName)
+| distinct DestinationDeviceName;
+IdentityDirectoryEvents
+| where ingestion_time() > ago(4h)
+| where DeviceName !in~ (ExcludedDevices)
+| where ActionType == "Directory Services replication"
+| where DeviceName !in~ (DCs) and tolower(DeviceName) !in (KnownReplicationPartners)
+| summarize arg_max(Timestamp, ReportId, IPAddress, DestinationDeviceName) by AccountName, AccountSid, AccountUpn, DeviceName

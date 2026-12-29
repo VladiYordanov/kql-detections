@@ -1,0 +1,25 @@
+// Kerberoasting: one account requesting many SPNs
+// Severity:        High
+// MITRE ATT&CK:    T1558.003 Steal or Forge Kerberos Tickets: Kerberoasting
+// Tactics:         Credential Access
+// Requires:        Defender for Identity
+// Description:     Common escalation path after initial foothold.
+// False positives: Vulnerability scanners and monitoring accounts can match. Confirm AdditionalFields.Spns is populated by your Defender for Identity sensors.
+// Frequency:       Every hour (lookback 4 hours), the fastest schedule for Defender data
+// Why not NRT:     It cannot be NRT: it counts activity across several events, and NRT evaluates one event at a time.
+
+// Tune here: add known-good values
+let ExcludedUsers = dynamic([]);
+IdentityLogonEvents
+| where ingestion_time() > ago(4h)
+| where AccountUpn !in~ (ExcludedUsers)
+| where Protocol == "Kerberos" and Application == "Active Directory" and ActionType == "LogonSuccess"
+| extend Spn = tostring(AdditionalFields.Spns)
+| where isnotempty(Spn)
+| mv-expand Spn = split(Spn, ",")
+| extend Spn = trim(" ", tostring(Spn))
+| mv-expand Shift = dynamic([0,1]) to typeof(long)   // overlapping windows
+| extend TimeWindow = bin(Timestamp + Shift * 5m, 10m) - Shift * 5m
+| summarize Spns = make_set(Spn, 50), arg_max(Timestamp, ReportId, DeviceName) by AccountUpn, AccountSid, IPAddress, TimeWindow
+| where array_length(Spns) >= 10
+| summarize arg_max(Timestamp, *) by AccountUpn, AccountSid, IPAddress

@@ -1,0 +1,18 @@
+// Account added to a privileged Active Directory group
+// Severity:        High
+// MITRE ATT&CK:    T1098.007 Account Manipulation: Additional Local or Domain Groups
+// Tactics:         Persistence, Privilege Escalation
+// Requires:        Defender for Identity
+// Description:     Membership change on high-value groups. Confirm the field names in your tenant.
+// False positives: Approved access requests.
+// Frequency:       Continuous (NRT)
+
+// Tune here: add known-good values, in lowercase
+let ExcludedUsers = dynamic([]);
+IdentityDirectoryEvents
+| where tolower(AccountUpn) !in (ExcludedUsers)
+| where ActionType == "Group Membership changed"
+| extend Group = tostring(AdditionalFields["TO.GROUP"]), FromGroup = tostring(AdditionalFields["FROM.GROUP"])
+| where tolower(Group) in ("domain admins", "enterprise admins", "schema admins", "administrators", "account operators", "backup operators")
+    or (isempty(Group) and isempty(FromGroup) and (tostring(AdditionalFields) has "Domain Admins" or tostring(AdditionalFields) has "Enterprise Admins" or tostring(AdditionalFields) has "Schema Admins" or tostring(AdditionalFields) has "Account Operators" or tostring(AdditionalFields) has "Backup Operators"))
+| project Timestamp, Group, TargetAccountUpn, AccountName, AccountSid, AccountUpn, DeviceName, ReportId
